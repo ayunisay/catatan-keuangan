@@ -4,6 +4,11 @@
 // tempat bertukar perubahan. Setiap rekaman punya updatedAt, dan yang paling baru menang
 // (hapus = "tombstone" { deleted: true, updatedAt }).
 //
+// Pakai Firestore LITE (request HTTP biasa), bukan koneksi real-time/streaming: streaming sering
+// diblokir adblock, proxy kantor, atau antivirus dan membuat app "menghubungkan" selamanya.
+// Perubahan dari cloud diambil saat app dibuka, saat kembali ke app, saat online lagi,
+// dan tiap PULL_EVERY selama app terbuka. Perubahan lokal dikirim ~1 detik setelah disimpan.
+//
 // Struktur di Firestore (hanya bisa dibaca/ditulis pemilik akun, lihat firestore.rules):
 //   users/{uid}/wallets/{walletId}   users/{uid}/tx/{txId}   users/{uid}/meta/cats
 //
@@ -14,7 +19,10 @@ import { render } from '../../core/render.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.12.0/';
 const META_KEY = 'catatan-keuangan:sync';
-const BATCH_MAX = 450; // batas Firestore 500 operasi per batch
+const BATCH_MAX = 450;          // batas Firestore 500 operasi per batch
+const PULL_EVERY = 30 * 1000;   // ambil perubahan dari cloud tiap 30 detik (selama app terlihat)
+const OVERLAP = 10 * 60 * 1000; // ambil ulang 10 menit terakhir (jaga-jaga jam perangkat beda)
+const TIMEOUT = 20 * 1000;      // anggap gagal kalau server tidak menjawab
 
 /* ---------- status (dibaca halaman Pengaturan > Sinkron) ---------- */
 // phase: off | loading | signing-in | connecting | syncing | synced | waiting | error
@@ -37,10 +45,10 @@ const meta = (() => {
     const m = JSON.parse(localStorage.getItem(META_KEY)) || {};
     return {
       uid: m.uid || null, email: m.email || '', lastUid: m.lastUid || null,
-      synced: m.synced || {}, lastSync: m.lastSync || null, pendingRedirect: !!m.pendingRedirect,
+      synced: m.synced || {}, cursor: m.cursor || {}, lastSync: m.lastSync || null, pendingRedirect: !!m.pendingRedirect,
     };
   } catch (_) {
-    return { uid: null, email: '', lastUid: null, synced: {}, lastSync: null, pendingRedirect: false };
+    return { uid: null, email: '', lastUid: null, synced: {}, cursor: {}, lastSync: null, pendingRedirect: false };
   }
 })();
 export const syncMeta = meta;
@@ -55,7 +63,7 @@ async function firebase() {
   const [appM, authM, fsM] = await Promise.all([
     import(SDK + 'firebase-app.js'),
     import(SDK + 'firebase-auth.js'),
-    import(SDK + 'firebase-firestore.js'),
+    import(SDK + 'firebase-firestore-lite.js'),
   ]);
   const app = appM.initializeApp(firebaseConfig);
   fb = { auth: authM.getAuth(app), db: fsM.getFirestore(app), A: authM, F: fsM };
@@ -115,11 +123,11 @@ export async function signOut() {
   if (fb) await fb.A.signOut(fb.auth);
 }
 
-/* ---------- mulai / berhenti dengarkan cloud ---------- */
-let unsubs = [];
-let ready = { wallets: false, tx: false, cats: false };
+/* ---------- mulai / berhenti sinkron ---------- */
+let ready = false;          // sudah pernah berhasil mengambil data cloud sejak login
 let cloudHadData = false;   // akun ini sudah punya data di cloud sebelum perangkat ini bergabung
 const deferred = new Map(); // transaksi dari cloud yang dompetnya belum sampai
+let pollTimer = null;
 
 function start(user) {
   if (sync.user && sync.user.uid === user.uid) return;
@@ -128,52 +136,80 @@ function start(user) {
       + `Gabungkan data di perangkat ini ke akun ${user.email}?`);
     if (!ok) { signOut(); return; }
   }
-  if (meta.uid !== user.uid) meta.synced = {}; // akun baru / login ulang: cek ulang semua
+  if (meta.uid !== user.uid) { meta.synced = {}; meta.cursor = {}; } // akun baru / login ulang: cek ulang semua
   Object.assign(meta, { uid: user.uid, lastUid: user.uid, email: user.email || '', pendingRedirect: false });
   saveMeta();
   sync.user = { uid: user.uid, email: user.email || '', name: user.displayName || '' };
-  ready = { wallets: false, tx: false, cats: false };
+  ready = false;
   cloudHadData = false;
   deferred.clear();
   setPhase('connecting');
-
-  const { db, F } = fb;
-  const base = ['users', user.uid];
-  const opts = { includeMetadataChanges: true };
-  const onErr = (err) => { console.error(err); setPhase('error', friendly(err)); };
-
-  // dompet dulu, baru transaksi (transaksi butuh dompetnya sudah ada)
-  unsubs.push(F.onSnapshot(F.collection(db, ...base, 'wallets'), opts, (snap) => {
-    applySnapshot('wallets', snap);
-    retryDeferred();
-    if (!snap.metadata.fromCache && !ready.wallets) {
-      ready.wallets = true;
-      cloudHadData = snap.size > 0;
-      unsubs.push(F.onSnapshot(F.collection(db, ...base, 'tx'), opts, (s) => {
-        applySnapshot('tx', s);
-        if (!s.metadata.fromCache) markReady('tx');
-      }, onErr));
-    }
-  }, onErr));
-  unsubs.push(F.onSnapshot(F.doc(db, ...base, 'meta', 'cats'), opts, (snap) => {
-    if (snap.exists()) applyRemote('meta', 'cats', snap.data(), !snap.metadata.hasPendingWrites) && afterRemote();
-    if (!snap.metadata.fromCache) markReady('cats');
-  }, onErr));
+  cycle(true);
+  clearInterval(pollTimer);
+  pollTimer = setInterval(() => { if (document.visibilityState === 'visible') cycle(false); }, PULL_EVERY);
 }
 
 function stop() {
-  for (const u of unsubs) u();
-  unsubs = [];
+  clearInterval(pollTimer);
+  pollTimer = null;
+  ready = false;
   sync.user = null;
   setPhase('off');
 }
 
-function markReady(part) {
-  if (ready[part]) return;
-  ready[part] = true;
-  if (!(ready.wallets && ready.tx && ready.cats)) return;
-  dropStaleDefaults();
-  push();
+const withTimeout = (p, ms) => Promise.race([p, new Promise((_, reject) => setTimeout(
+  () => reject(Object.assign(new Error('Server tidak menjawab'), { code: 'timeout' })), ms))]);
+
+/** Satu putaran sinkron: ambil perubahan dari cloud, lalu kirim perubahan lokal. */
+let cycling = null;
+function cycle(full) {
+  if (!sync.user) return Promise.resolve();
+  if (cycling) return cycling;
+  cycling = (async () => {
+    const uid = sync.user.uid;
+    try {
+      if (!ready) setPhase('connecting');
+      await withTimeout(pull(uid, full || !ready), TIMEOUT);
+      if (!sync.user || sync.user.uid !== uid) return;
+      if (!ready) { ready = true; dropStaleDefaults(); }
+      await push(true);
+    } catch (err) {
+      console.error('Sinkron gagal', err);
+      if (navigator.onLine) setPhase('error', friendly(err)); else setPhase('waiting');
+    } finally {
+      cycling = null;
+    }
+  })();
+  return cycling;
+}
+
+/** Ambil dokumen dari cloud (semua, atau hanya yang berubah sejak pengambilan terakhir). */
+async function pull(uid, full) {
+  const { db, F } = fb;
+  const ref = (kind) => {
+    const col = F.collection(db, 'users', uid, kind);
+    const since = full ? 0 : (meta.cursor[kind] || 0) - OVERLAP;
+    return since > 0 ? F.query(col, F.where('updatedAt', '>', since)) : col;
+  };
+  const [ws, ts, cs] = await Promise.all([
+    F.getDocs(ref('wallets')),
+    F.getDocs(ref('tx')),
+    F.getDoc(F.doc(db, 'users', uid, 'meta', 'cats')),
+  ]);
+  if (!ready) cloudHadData = ws.size > 0;
+  let changed = false;
+  const take = (kind, snap) => {
+    for (const d of snap.docs) {
+      const data = d.data();
+      if (applyRemote(kind, d.id, data, true)) changed = true;
+      meta.cursor[kind] = Math.max(meta.cursor[kind] || 0, +data.updatedAt || 0);
+    }
+  };
+  take('wallets', ws); // dompet dulu: transaksi butuh dompetnya sudah ada
+  take('tx', ts);
+  if (cs.exists() && applyRemote('meta', 'cats', cs.data(), true)) changed = true;
+  if (retryDeferred()) changed = true;
+  if (changed) afterRemote(); else saveMeta();
 }
 
 /**
@@ -191,27 +227,17 @@ function dropStaleDefaults() {
   }
 }
 
+/** Coba lagi transaksi yang tadinya menunggu dompetnya. Return true kalau ada yang masuk. */
 function retryDeferred() {
-  if (!deferred.size) return;
   let changed = false;
   for (const [id, data] of [...deferred]) {
     deferred.delete(id);
     if (applyRemote('tx', id, data, false)) changed = true;
   }
-  if (changed) afterRemote();
+  return changed;
 }
 
 /* ---------- terapkan data dari cloud ---------- */
-function applySnapshot(kind, snap) {
-  let changed = false;
-  for (const ch of snap.docChanges()) {
-    if (ch.type === 'removed') continue; // kita tidak pernah benar-benar menghapus dokumen
-    const d = ch.doc;
-    if (applyRemote(kind, d.id, d.data(), !d.metadata.hasPendingWrites)) changed = true;
-  }
-  if (changed) afterRemote();
-}
-
 /** Return true kalau data lokal berubah. confirmed = dokumen ini sudah pasti tersimpan di server. */
 function applyRemote(kind, id, data, confirmed) {
   const k = `${kind}:${id}`;
@@ -297,8 +323,8 @@ function pending() {
 
 export const pendingCount = () => (sync.user ? pending().length : 0);
 
-export async function push() {
-  if (!sync.user || !(ready.wallets && ready.tx && ready.cats)) return;
+export async function push(fromCycle = false) {
+  if (!sync.user || !ready) return;
   if (pushing) { again = true; return; }
   pushing = true;
   try {
@@ -326,7 +352,7 @@ export async function push() {
     } while (again);
     meta.lastSync = Date.now();
     saveMeta();
-    if (sync.user) setPhase('synced');
+    if (sync.user && (fromCycle || sync.phase !== 'error')) setPhase('synced');
   } catch (err) {
     console.error(err);
     setPhase('error', friendly(err));
@@ -335,15 +361,13 @@ export async function push() {
   }
 }
 
-/** Sinkron sekarang: kirim yang tertunda (data dari cloud sudah otomatis masuk). */
-export async function syncNow() {
-  if (!sync.user) return;
-  if (!(ready.wallets && ready.tx && ready.cats)) { setPhase(navigator.onLine ? 'connecting' : 'waiting'); return; }
-  await push();
-  if (!pending().length) { meta.lastSync = Date.now(); saveMeta(); setPhase('synced'); }
-}
+/** Sinkron sekarang: ambil ulang semua dari cloud + kirim yang tertunda. */
+export const syncNow = () => cycle(true);
 
-window.addEventListener('online', () => { if (sync.user) push(); });
+window.addEventListener('online', () => { if (sync.user) cycle(false); });
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && sync.user) cycle(false);
+});
 window.addEventListener('offline', () => { if (sync.user && sync.phase !== 'synced') setPhase('waiting'); });
 
 function friendly(err) {
@@ -352,5 +376,6 @@ function friendly(err) {
   if (code.includes('unauthorized-domain')) return 'Domain app ini belum diizinkan di Firebase Authentication → Settings → Authorized domains.';
   if (code.includes('network') || code.includes('unavailable')) return 'Tidak ada koneksi. Akan dicoba lagi otomatis.';
   if (code.includes('popup-blocked')) return 'Popup login diblokir browser.';
+  if (code === 'timeout') return 'Server tidak menjawab. Kalau pakai adblock/VPN/jaringan kantor, coba matikan atau ganti jaringan (mis. data seluler).';
   return (err && err.message) || 'Terjadi kesalahan.';
 }
