@@ -28,3 +28,13 @@
 .sync-diag li span { color: var(--text-2); word-break: break-word; }
 .sync-diag li.bad { box-shadow: inset 3px 0 0 var(--danger); }
 .sync-diag li.bad span { color: var(--danger); }
+
+.enc-box { margin: 16px 0 12px; padding-top: 14px; border-top: 1px solid var(--line); }
+.enc-box h3 { margin: 0 0 6px; font-size: 15px; }
+.enc-status { margin: 0 0 10px; color: var(--text-2); }
+.enc-status[data-state="on"] { color: var(--in); }
+.enc-status[data-state="locked"] { color: var(--text); font-weight: 600; }
+.enc-form { margin-top: 10px; }
+.enc-form .field input { width: 100%; }
+.enc-actions { margin-top: 8px; }
+.enc-forgot { justify-self: start; font-size: 14px; padding: 6px 0; }

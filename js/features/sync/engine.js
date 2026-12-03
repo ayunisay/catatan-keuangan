@@ -13,8 +13,13 @@
 //   users/{uid}/wallets/{walletId}   users/{uid}/tx/{txId}   users/{uid}/meta/cats
 //
 // Foto struk TIDAK ikut disinkron (tetap di perangkat tempat foto diambil).
+//
+// Enkripsi (opsional, lihat crypto.js): kalau users/{uid}/meta/crypto ada, isi setiap dokumen
+// disimpan sebagai { e: { iv, ct }, updatedAt } dan hanya perangkat yang tahu kata sandi sinkron
+// yang bisa membacanya. Tombstone ({ deleted: true }) tetap polos karena tidak berisi data.
 import { firebaseConfig } from '../../firebase-config.js';
-import { state, save, onLocalChange, cleanWallets, cleanTx, cleanCats } from '../../core/store.js';
+import { state, save, onLocalChange, cleanWallets, cleanTx, cleanCats, uid as newId } from '../../core/store.js';
+import * as E2E from './crypto.js';
 import { render } from '../../core/render.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/12.12.0/';
@@ -46,9 +51,10 @@ const meta = (() => {
     return {
       uid: m.uid || null, email: m.email || '', lastUid: m.lastUid || null,
       synced: m.synced || {}, cursor: m.cursor || {}, lastSync: m.lastSync || null, pendingRedirect: !!m.pendingRedirect,
+      forceAll: !!m.forceAll,
     };
   } catch (_) {
-    return { uid: null, email: '', lastUid: null, synced: {}, cursor: {}, lastSync: null, pendingRedirect: false };
+    return { uid: null, email: '', lastUid: null, synced: {}, cursor: {}, lastSync: null, pendingRedirect: false, forceAll: false };
   }
 })();
 export const syncMeta = meta;
@@ -117,9 +123,11 @@ export async function signIn() {
 
 /** Logout: berhenti sinkron. Data di perangkat ini TETAP ada (dan di cloud juga tetap ada). */
 export async function signOut() {
+  const uid = meta.uid || (sync.user && sync.user.uid);
   meta.uid = null;
   saveMeta();
   stop();
+  if (uid) await E2E.dropKey(uid); // perangkat ini lupa kunci enkripsi: login lagi = masukkan kata sandi lagi
   if (fb) await fb.A.signOut(fb.auth);
 }
 
@@ -128,6 +136,54 @@ let ready = false;          // sudah pernah berhasil mengambil data cloud sejak 
 let cloudHadData = false;   // akun ini sudah punya data di cloud sebelum perangkat ini bergabung
 const deferred = new Map(); // transaksi dari cloud yang dompetnya belum sampai
 let pollTimer = null;
+
+/* ---------- enkripsi ---------- */
+// cloud: isi meta/crypto (null = enkripsi mati, undefined = belum dicek); key: kunci di perangkat ini
+const crypt = { cloud: undefined, key: null, keyId: null, loadedFor: null };
+let writePlain = false; // sedang mematikan enkripsi: tulis polos
+let undecryptable = 0;  // dokumen yang gagal dibuka pada pengambilan terakhir
+
+/** 'unknown' | 'off' | 'on' | 'locked' (cloud terenkripsi, perangkat ini belum punya kuncinya) */
+export function encryptionState() {
+  if (crypt.cloud === undefined) return 'unknown';
+  if (!crypt.cloud) return 'off';
+  return crypt.key && crypt.keyId === crypt.cloud.keyId ? 'on' : 'locked';
+}
+const LOCKED = () => Object.assign(new Error('Masukkan kata sandi sinkron'), { code: 'locked' });
+
+async function loadDeviceKey(uid) {
+  if (crypt.loadedFor === uid) return;
+  const rec = await E2E.loadKey(uid);
+  Object.assign(crypt, { key: rec ? rec.key : null, keyId: rec ? rec.keyId : null, loadedFor: uid });
+}
+async function forgetDeviceKey(uid) {
+  await E2E.dropKey(uid);
+  Object.assign(crypt, { key: null, keyId: null });
+}
+
+/** Buka dokumen dari cloud (dekripsi kalau terenkripsi). null = tidak bisa dibuka. */
+async function unseal(kind, id, raw) {
+  if (!raw || !raw.e) return raw;
+  if (!crypt.key) return null;
+  try {
+    const body = await E2E.open(crypt.key, raw.e, `${kind}:${id}`);
+    return { ...body, updatedAt: raw.updatedAt };
+  } catch (_) {
+    return null;
+  }
+}
+
+/** Siapkan dokumen untuk dikirim (enkripsi kalau enkripsi aktif). */
+async function sealDoc(kind, id, rec, ts) {
+  if (rec.deleted) return { deleted: true, updatedAt: ts };
+  const plain = JSON.parse(JSON.stringify(rec)); // buang undefined
+  delete plain.updatedAt;
+  if (crypt.cloud && !writePlain) {
+    if (!crypt.key || crypt.keyId !== crypt.cloud.keyId) throw LOCKED();
+    return { e: await E2E.seal(crypt.key, plain, `${kind}:${id}`), updatedAt: ts };
+  }
+  return { ...plain, updatedAt: ts };
+}
 
 function start(user) {
   if (sync.user && sync.user.uid === user.uid) return;
@@ -143,6 +199,7 @@ function start(user) {
   ready = false;
   cloudHadData = false;
   deferred.clear();
+  Object.assign(crypt, { cloud: undefined, key: null, keyId: null, loadedFor: null });
   setPhase('connecting');
   cycle(true);
   clearInterval(pollTimer);
@@ -153,6 +210,7 @@ function stop() {
   clearInterval(pollTimer);
   pollTimer = null;
   ready = false;
+  Object.assign(crypt, { cloud: undefined, key: null, keyId: null, loadedFor: null });
   sync.user = null;
   setPhase('off');
 }
@@ -174,6 +232,7 @@ function cycle(full) {
       if (!ready) { ready = true; dropStaleDefaults(); }
       await push(true);
     } catch (err) {
+      if (err && err.code === 'locked') { setPhase('locked'); return; }
       console.error('Sinkron gagal', err);
       if (navigator.onLine) setPhase('error', friendly(err)); else setPhase('waiting');
     } finally {
@@ -191,6 +250,13 @@ async function pull(uid, full) {
     const since = full ? 0 : (meta.cursor[kind] || 0) - OVERLAP;
     return since > 0 ? F.query(col, F.where('updatedAt', '>', since)) : col;
   };
+  // enkripsi: cek dulu, supaya perangkat yang belum punya kunci tidak membaca/menulis apa-apa
+  await loadDeviceKey(uid);
+  const cr = await F.getDoc(F.doc(db, 'users', uid, 'meta', 'crypto'));
+  crypt.cloud = cr.exists() ? cr.data() : null;
+  if (!crypt.cloud && crypt.key) await forgetDeviceKey(uid); // enkripsi dimatikan di perangkat lain
+  if (encryptionState() === 'locked') throw LOCKED();
+
   const [ws, ts, cs] = await Promise.all([
     F.getDocs(ref('wallets')),
     F.getDocs(ref('tx')),
@@ -198,16 +264,24 @@ async function pull(uid, full) {
   ]);
   if (!ready) cloudHadData = ws.size > 0;
   let changed = false;
-  const take = (kind, snap) => {
+  let bad = 0;
+  const take = async (kind, snap) => {
     for (const d of snap.docs) {
-      const data = d.data();
+      const raw = d.data();
+      meta.cursor[kind] = Math.max(meta.cursor[kind] || 0, +raw.updatedAt || 0);
+      const data = await unseal(kind, d.id, raw);
+      if (!data) { bad++; continue; }
       if (applyRemote(kind, d.id, data, true)) changed = true;
-      meta.cursor[kind] = Math.max(meta.cursor[kind] || 0, +data.updatedAt || 0);
     }
   };
-  take('wallets', ws); // dompet dulu: transaksi butuh dompetnya sudah ada
-  take('tx', ts);
-  if (cs.exists() && applyRemote('meta', 'cats', cs.data(), true)) changed = true;
+  await take('wallets', ws); // dompet dulu: transaksi butuh dompetnya sudah ada
+  await take('tx', ts);
+  if (cs.exists()) {
+    const data = await unseal('meta', 'cats', cs.data());
+    if (!data) bad++;
+    else if (applyRemote('meta', 'cats', data, true)) changed = true;
+  }
+  if (full) undecryptable = bad; else undecryptable += bad;
   if (retryDeferred()) changed = true;
   if (changed) afterRemote(); else saveMeta();
 }
@@ -297,7 +371,7 @@ function afterRemote() {
 }
 
 /* ---------- kirim perubahan lokal ke cloud ---------- */
-let pushing = false;
+let pushing = null; // Promise selama sedang mengirim
 let again = false;
 let timer = null;
 onLocalChange(() => {
@@ -309,7 +383,7 @@ onLocalChange(() => {
 function pending() {
   const ops = [];
   // ts 0 = bawaan yang belum pernah diubah: jangan timpa isi cloud yang sudah ada
-  const newer = (k, ts) => ts > (meta.synced[k] ?? -1) && !(cloudHadData && ts === 0);
+  const newer = (k, ts) => ts > (meta.synced[k] ?? -1) && (meta.forceAll || !(cloudHadData && ts === 0));
   for (const w of state.wallets) if (newer('wallets:' + w.id, w.updatedAt || 0)) ops.push(['wallets', w.id, w, w.updatedAt || 0]);
   for (const t of state.tx) if (newer('tx:' + t.id, t.updatedAt || 0)) ops.push(['tx', t.id, t, t.updatedAt || 0]);
   if (newer('meta:cats', state.catsUpdatedAt || 0)) ops.push(['meta', 'cats', { cats: state.cats }, state.catsUpdatedAt || 0]);
@@ -321,12 +395,18 @@ function pending() {
   return ops;
 }
 
-export const pendingCount = () => (sync.user ? pending().length : 0);
+// sebelum data cloud pernah diambil (mis. masih terkunci), jumlahnya belum bermakna
+export const pendingCount = () => (sync.user && ready ? pending().length : 0);
 
-export async function push(fromCycle = false) {
-  if (!sync.user || !ready) return;
-  if (pushing) { again = true; return; }
-  pushing = true;
+/** Kirim perubahan lokal. Kalau sedang mengirim, ikut menunggu putaran yang berjalan. */
+export function push(fromCycle = false) {
+  if (!sync.user || !ready) return Promise.resolve();
+  if (pushing) { again = true; return pushing; }
+  pushing = pushLoop(fromCycle).finally(() => { pushing = null; });
+  return pushing;
+}
+
+async function pushLoop(fromCycle) {
   try {
     do {
       again = false;
@@ -338,9 +418,7 @@ export async function push(fromCycle = false) {
         const chunk = ops.slice(i, i + BATCH_MAX);
         const batch = F.writeBatch(db);
         for (const [kind, id, rec, ts] of chunk) {
-          const data = JSON.parse(JSON.stringify(rec)); // buang undefined
-          data.updatedAt = ts;
-          batch.set(F.doc(db, 'users', sync.user.uid, kind, id), data);
+          batch.set(F.doc(db, 'users', sync.user.uid, kind, id), await sealDoc(kind, id, rec, ts));
         }
         await batch.commit(); // saat offline, menunggu sampai online lagi
         for (const [kind, id, , ts] of chunk) {
@@ -350,15 +428,119 @@ export async function push(fromCycle = false) {
         saveMeta();
       }
     } while (again);
+    meta.forceAll = false;
     meta.lastSync = Date.now();
     saveMeta();
     if (sync.user && (fromCycle || sync.phase !== 'error')) setPhase('synced');
   } catch (err) {
+    if (err && err.code === 'locked') { setPhase('locked'); return; }
     console.error(err);
     setPhase('error', friendly(err));
-  } finally {
-    pushing = false;
   }
+}
+
+/* ---------- atur enkripsi (dipanggil halaman Sinkron) ---------- */
+function needReady() {
+  if (!sync.user) throw new Error('Login dulu');
+  if (!ready) throw new Error('Tunggu sampai tersinkron dulu');
+}
+
+/** Buat kunci baru dari kata sandi, umumkan ke cloud, lalu enkripsi ulang & kirim SEMUA data. */
+async function installKey(password) {
+  const uid = sync.user.uid;
+  const { db, F } = fb;
+  setPhase('syncing');
+  const salt = E2E.randomSalt();
+  const key = await E2E.deriveKey(password, salt);
+  const keyId = newId();
+  const cloud = {
+    v: 1, alg: 'AES-256-GCM', kdf: 'PBKDF2-SHA256', iter: E2E.ITER, salt, keyId,
+    check: await E2E.makeCheck(key), updatedAt: Date.now(),
+  };
+  await E2E.storeKey(uid, { keyId, key });
+  Object.assign(crypt, { key, keyId, loadedFor: uid });
+  await F.setDoc(F.doc(db, 'users', uid, 'meta', 'crypto'), cloud);
+  crypt.cloud = cloud;
+  // kirim ulang semuanya (terenkripsi), menimpa versi lama di cloud
+  meta.synced = {};
+  meta.forceAll = true;
+  saveMeta();
+  await push(true);
+  await F.setDoc(F.doc(db, 'users', uid, 'meta', 'ping'), { at: Date.now() });
+  if (pending().length) throw new Error('Sebagian data belum terkirim; akan dicoba lagi otomatis.');
+}
+
+/** Nyalakan enkripsi, atau ganti kata sandi (perangkat lain akan diminta kata sandi baru). */
+export async function setEncryptionPassword(password) {
+  needReady();
+  if (encryptionState() === 'locked') throw new Error('Buka kunci dulu dengan kata sandi lama');
+  await cycle(false); // pastikan perubahan dari perangkat lain sudah masuk dulu
+  await installKey(password);
+}
+
+/** Matikan enkripsi: kirim ulang semua data dalam bentuk biasa, lalu hapus meta/crypto. */
+export async function disableEncryption() {
+  needReady();
+  if (encryptionState() !== 'on') throw new Error('Enkripsi tidak aktif di perangkat ini');
+  await cycle(false);
+  const uid = sync.user.uid;
+  const { db, F } = fb;
+  writePlain = true;
+  try {
+    meta.synced = {};
+    meta.forceAll = true;
+    saveMeta();
+    await push(true);
+    if (pending().length) throw new Error('Gagal mengirim ulang data. Coba lagi.');
+    await F.deleteDoc(F.doc(db, 'users', uid, 'meta', 'crypto'));
+    crypt.cloud = null;
+    await forgetDeviceKey(uid);
+  } finally {
+    writePlain = false;
+  }
+  setPhase('synced');
+}
+
+/** Buka kunci di perangkat ini dengan kata sandi sinkron. */
+export async function unlock(password) {
+  if (!sync.user) throw new Error('Login dulu');
+  const c = crypt.cloud;
+  if (!c) return;
+  const key = await E2E.deriveKey(password, c.salt, c.iter);
+  if (!(await E2E.verifyCheck(key, c.check))) {
+    throw Object.assign(new Error('Kata sandi salah'), { code: 'wrong-password' });
+  }
+  await E2E.storeKey(sync.user.uid, { keyId: c.keyId, key });
+  Object.assign(crypt, { key, keyId: c.keyId, loadedFor: sync.user.uid });
+  await cycle(true);
+}
+
+/**
+ * Lupa kata sandi: TIMPA data cloud dengan data di perangkat ini, terenkripsi kata sandi baru.
+ * Data yang hanya ada di cloud (tidak ada di perangkat ini) akan hilang.
+ */
+export async function resetEncryption(password) {
+  if (!sync.user) throw new Error('Login dulu');
+  const uid = sync.user.uid;
+  const { db, F } = fb;
+  const [ws, ts] = await Promise.all([
+    F.getDocs(F.collection(db, 'users', uid, 'wallets')),
+    F.getDocs(F.collection(db, 'users', uid, 'tx')),
+  ]);
+  const now = Date.now();
+  const mark = (kind, snap, list) => {
+    const have = new Set(list.map((r) => r.id));
+    for (const d of snap.docs) {
+      if (!have.has(d.id) && !d.data().deleted) state.tombstones[`${kind}:${d.id}`] = now;
+    }
+  };
+  mark('wallets', ws, state.wallets);
+  mark('tx', ts, state.tx);
+  save({ track: false });
+  ready = true;
+  cloudHadData = true;
+  await installKey(password);
+  await cycle(true);
 }
 
 /** Sinkron sekarang: ambil ulang semua dari cloud + kirim yang tertunda. */
@@ -406,8 +588,15 @@ export async function diagnose() {
     return `${w.size} dompet, ${t.size} transaksi di cloud`;
   });
   await step('Tulis ke cloud', async () => {
-    await F.setDoc(F.doc(db, 'users', user.uid, 'meta', 'ping'), { at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+    await F.setDoc(F.doc(db, 'users', user.uid, 'meta', 'ping'), { at: Date.now() });
     return 'berhasil';
+  });
+  const enc = encryptionState();
+  out.push({
+    name: 'Enkripsi', ok: enc !== 'locked' && !undecryptable,
+    detail: { on: 'Aktif: data di cloud teracak', off: 'Mati: data di cloud bisa dibaca lewat Firebase console',
+      locked: 'Terkunci: masukkan kata sandi sinkron', unknown: 'Belum dicek' }[enc]
+      + (undecryptable ? ` · ${undecryptable} dokumen tidak bisa dibuka (kata sandi beda?)` : ''),
   });
   out.push({
     name: 'Di perangkat ini', ok: true,
@@ -428,6 +617,8 @@ function friendlyText(err, code) {
   if (code.includes('unauthorized-domain')) return 'Domain app ini belum diizinkan di Firebase Authentication → Settings → Authorized domains.';
   if (code.includes('network') || code.includes('unavailable')) return 'Tidak ada koneksi. Akan dicoba lagi otomatis.';
   if (code.includes('popup-blocked')) return 'Popup login diblokir browser.';
+  if (code === 'locked') return 'Masukkan kata sandi sinkron untuk membuka data.';
+  if (code === 'wrong-password') return 'Kata sandi salah.';
   if (code === 'timeout') return 'Server tidak menjawab. Kalau pakai adblock/VPN/jaringan kantor, coba matikan atau ganti jaringan (mis. data seluler).';
   return (err && err.message) || 'Terjadi kesalahan.';
 }

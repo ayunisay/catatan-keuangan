@@ -321,6 +321,22 @@
             <button id="btnSyncLogout" type="button" class="btn danger">Logout</button>
           </div>
           <ul class="sync-diag" id="syncDiag" aria-live="polite" hidden></ul>
+          <div class="enc-box" id="encBox" hidden>
+            <h3>🔒 Enkripsi</h3>
+            <p class="small enc-status" id="encStatus"></p>
+            <form class="enc-form" id="encForm" hidden>
+              <label class="field"><span id="encLabel1">Kata sandi sinkron</span>
+                <input type="password" id="encPass" autocomplete="new-password" required></label>
+              <label class="field" id="encPass2Field"><span>Ulangi kata sandi</span>
+                <input type="password" id="encPass2" autocomplete="new-password"></label>
+              <p class="muted small" id="encHint"></p>
+              <div class="btn-col">
+                <button type="submit" class="btn primary" id="encSubmit">Simpan</button>
+                <button type="button" class="btn" id="encCancel">Batal</button>
+              </div>
+            </form>
+            <div class="btn-col enc-actions" id="encActions"></div>
+          </div>
           <p class="muted small">Tetap bisa dipakai tanpa internet: perubahan disimpan dulu di perangkat ini, lalu dikirim otomatis saat online. Data di cloud hanya bisa dibuka akun lu sendiri. Foto struk tidak ikut disinkron (tetap di perangkat tempat foto diambil).</p>
         </div>
       </section>
