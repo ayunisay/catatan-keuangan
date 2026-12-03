@@ -370,8 +370,60 @@ document.addEventListener('visibilitychange', () => {
 });
 window.addEventListener('offline', () => { if (sync.user && sync.phase !== 'synced') setPhase('waiting'); });
 
+/**
+ * Cek koneksi langkah demi langkah (tombol "Cek koneksi"): supaya kelihatan persis tahap mana
+ * yang gagal, lengkap dengan kode error aslinya.
+ */
+export async function diagnose() {
+  const out = [];
+  const step = async (name, fn) => {
+    try {
+      const detail = await withTimeout(Promise.resolve().then(fn), 15000);
+      out.push({ name, ok: true, detail: detail || '' });
+      return true;
+    } catch (err) {
+      out.push({ name, ok: false, detail: friendly(err) });
+      return false;
+    }
+  };
+  if (!(await step('Config Firebase', () => {
+    if (!isConfigured()) throw new Error('firebase-config.js masih kosong');
+    return firebaseConfig.projectId;
+  }))) return out;
+  await step('Internet', () => { if (!navigator.onLine) throw new Error('Perangkat sedang offline'); return 'online'; });
+  if (!(await step('SDK Firebase', async () => { await firebase(); return 'termuat'; }))) return out;
+  const { auth, db, F } = fb;
+  const user = auth.currentUser;
+  if (!(await step('Login Google', () => {
+    if (!user) throw new Error('Belum login (tekan "Login dengan Google")');
+    return user.email || user.uid;
+  }))) return out;
+  await step('Baca dari cloud', async () => {
+    const [w, t] = await Promise.all([
+      F.getDocs(F.collection(db, 'users', user.uid, 'wallets')),
+      F.getDocs(F.collection(db, 'users', user.uid, 'tx')),
+    ]);
+    return `${w.size} dompet, ${t.size} transaksi di cloud`;
+  });
+  await step('Tulis ke cloud', async () => {
+    await F.setDoc(F.doc(db, 'users', user.uid, 'meta', 'ping'), { at: Date.now(), ua: navigator.userAgent.slice(0, 120) });
+    return 'berhasil';
+  });
+  out.push({
+    name: 'Di perangkat ini', ok: true,
+    detail: `${state.wallets.length} dompet, ${state.tx.length} transaksi · ${pending().length} perubahan belum terkirim`
+      + ` · status: ${sync.phase}${sync.error ? ' (' + sync.error + ')' : ''}`,
+  });
+  return out;
+}
+
 function friendly(err) {
   const code = err && err.code ? String(err.code) : '';
+  const msg = friendlyText(err, code);
+  return code && !msg.includes(code) ? `${msg} [${code}]` : msg;
+}
+
+function friendlyText(err, code) {
   if (code.includes('permission-denied')) return 'Ditolak server: cek Firestore Rules sudah dipasang.';
   if (code.includes('unauthorized-domain')) return 'Domain app ini belum diizinkan di Firebase Authentication → Settings → Authorized domains.';
   if (code.includes('network') || code.includes('unavailable')) return 'Tidak ada koneksi. Akan dicoba lagi otomatis.';

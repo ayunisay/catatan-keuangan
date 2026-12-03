@@ -1,8 +1,8 @@
 // Halaman Pengaturan > Sinkron + ikon status sinkron di topbar.
-import { $ } from '../../core/dom.js';
+import { $, h } from '../../core/dom.js';
 import { toast } from '../../core/toast.js';
 import { registerPage, refreshSettings, openSettings } from '../settings.js';
-import { sync, syncMeta, isConfigured, onSyncStatus, signIn, signOut, syncNow, pendingCount, initSync } from './engine.js';
+import { sync, syncMeta, isConfigured, onSyncStatus, signIn, signOut, syncNow, pendingCount, initSync, diagnose } from './engine.js';
 
 const PHASE_TEXT = {
   off: 'Belum login',
@@ -85,6 +85,21 @@ $('#btnSyncLogin').addEventListener('click', async () => {
   }
 });
 $('#btnSyncNow').addEventListener('click', () => syncNow());
+
+$('#btnSyncDiag').addEventListener('click', async () => {
+  const btn = $('#btnSyncDiag');
+  const box = $('#syncDiag');
+  btn.disabled = true;
+  box.hidden = false;
+  box.replaceChildren(h('li', null, 'Mengecek…'));
+  try {
+    const res = await diagnose();
+    box.replaceChildren(...res.map((r) => h('li', { class: r.ok ? 'ok' : 'bad' },
+      h('b', null, `${r.ok ? '✅' : '❌'} ${r.name}`), h('span', null, r.detail))));
+  } finally {
+    btn.disabled = false;
+  }
+});
 $('#btnSyncLogout').addEventListener('click', async () => {
   const n = pendingCount();
   const msg = n

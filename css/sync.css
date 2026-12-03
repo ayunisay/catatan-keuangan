@@ -22,3 +22,9 @@
 .sync-info { white-space: pre-line; margin: 0 0 12px; }
 .sync-error { color: var(--danger); margin: 0 0 12px; }
 .rc-elsewhere { margin: 8px 0 0; }
+
+.sync-diag { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 6px; }
+.sync-diag li { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; font-size: 13px; display: grid; gap: 2px; }
+.sync-diag li span { color: var(--text-2); word-break: break-word; }
+.sync-diag li.bad { box-shadow: inset 3px 0 0 var(--danger); }
+.sync-diag li.bad span { color: var(--danger); }
