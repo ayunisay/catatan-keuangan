@@ -1,4 +1,4 @@
-// Kunci aplikasi: PIN 4–6 angka, opsional sidik jari / Face ID (WebAuthn, autentikator bawaan HP).
+// Kunci aplikasi: PIN 6 angka, opsional sidik jari / Face ID (WebAuthn, autentikator bawaan HP).
 //
 // - Pengaturan disimpan per perangkat di localStorage 'catatan-keuangan:lock' (TIDAK ikut sinkron / backup):
 //   { v, len, salt, hash, iter, after, bio, fails, until }. PIN tidak disimpan, hanya hash PBKDF2-nya.
@@ -19,8 +19,7 @@ import { sync, syncMeta, signOut, pendingCount } from './sync/engine.js';
 const KEY = 'catatan-keuangan:lock';
 const SEEN = 'ck-lastseen';
 const ITER = 150000;
-const MIN_LEN = 4;
-const MAX_LEN = 6;
+const PIN_LEN = 6; // PIN lama yang lebih pendek tetap bisa dipakai (cfg.len) sampai diganti
 const FREE_TRIES = 5;
 const DEFAULT_AFTER = 60000;
 const RELOAD_GRACE = 15000;
@@ -120,7 +119,7 @@ const waitLeft = () => (cfg && cfg.until ? Math.max(0, cfg.until - Date.now()) :
 function renderPad() {
   if (!pad) return;
   $('#lockTitle').textContent = pad.title;
-  const n = pad.len || Math.max(MIN_LEN, Math.min(MAX_LEN, entry.length + (entry.length < MAX_LEN ? 1 : 0)));
+  const n = pad.len || PIN_LEN;
   $('#lockDots').replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i < entry.length ? 'on' : '' })));
 
   const left = pad.mode === 'unlock' || pad.mode === 'verify' ? waitLeft() : 0;
@@ -129,14 +128,9 @@ function renderPad() {
   $('#lockPad').querySelectorAll('button').forEach((b) => { b.disabled = busy || !!left; });
   if (left && !tick) tick = setInterval(() => { if (!waitLeft()) { clearInterval(tick); tick = null; } renderPad(); }, 1000);
 
-  // tombol kiri bawah: ✓ saat membuat PIN, sidik jari saat membuka
+  // tombol kiri bawah: sidik jari saat membuka
   const alt = $('#lockAlt');
-  if (pad.mode === 'new') {
-    alt.textContent = 'OK';
-    alt.setAttribute('aria-label', 'Simpan PIN');
-    alt.disabled = busy || entry.length < MIN_LEN;
-    alt.style.visibility = '';
-  } else if (pad.mode === 'unlock' && cfg && cfg.bio) {
+  if (pad.mode === 'unlock' && cfg && cfg.bio) {
     alt.innerHTML = FINGER; // SVG statis milik app
     alt.setAttribute('aria-label', 'Buka pakai sidik jari / Face ID');
     alt.disabled = busy;
@@ -182,14 +176,14 @@ function shake(msg) {
 async function submit() {
   if (!pad || busy) return;
   if (pad.mode === 'new') {
-    if (entry.length < MIN_LEN) return;
+    if (entry.length < PIN_LEN) return;
     openPad({ ...pad, mode: 'confirm', title: 'Ulangi PIN', len: entry.length, first: entry });
     return;
   }
   if (pad.mode === 'confirm') {
     if (entry === pad.first) { closePad(entry); return; }
     const { resolve } = pad;
-    openPad({ mode: 'new', title: 'Buat PIN baru', resolve });
+    openPad({ mode: 'new', title: 'Buat PIN baru (6 angka)', len: PIN_LEN, resolve });
     shake('PIN tidak sama. Ulangi dari awal.');
     return;
   }
@@ -219,7 +213,7 @@ async function submit() {
 }
 
 function press(k) {
-  if (!pad || busy || entry.length >= (pad.len || MAX_LEN)) return;
+  if (!pad || busy || entry.length >= (pad.len || PIN_LEN)) return;
   if ((pad.mode === 'unlock' || pad.mode === 'verify') && waitLeft()) return;
   entry += k;
   pad.msg = '';
@@ -240,8 +234,7 @@ $('#lockPad').addEventListener('click', (e) => {
 $('#lockDel').addEventListener('click', backspace);
 $('#lockAlt').addEventListener('click', () => {
   if (!pad) return;
-  if (pad.mode === 'new') submit();
-  else if (pad.mode === 'unlock') tryBio(true);
+  if (pad.mode === 'unlock') tryBio(true);
 });
 dlg.addEventListener('keydown', (e) => {
   if (!pad) return;
@@ -378,10 +371,11 @@ function renderPage() {
   if (!cfg) return;
   $('#lockAfterSeg').querySelectorAll('button').forEach((b) => b.classList.toggle('on', +b.dataset.after === afterMs()));
   $('#lockBioToggle').checked = !!cfg.bio;
+  $('#lockShort').hidden = cfg.len >= PIN_LEN;
   checkBio().then((ok) => { $('#lockBioRow').hidden = !ok && !cfg?.bio; });
 }
 
-const askNewPin = () => new Promise((resolve) => openPad({ mode: 'new', title: 'Buat PIN baru', resolve }));
+const askNewPin = () => new Promise((resolve) => openPad({ mode: 'new', title: 'Buat PIN baru (6 angka)', len: PIN_LEN, resolve }));
 const askPin = (title) => new Promise((resolve) => openPad({ mode: 'verify', title, len: cfg.len, resolve }));
 
 $('#btnLockSet').addEventListener('click', async () => {
