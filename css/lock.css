@@ -4,57 +4,142 @@
 .app-locked body > :not(#lockScreen):not(#splash) { visibility: hidden !important; }
 .app-locked dialog:not(#lockScreen)::backdrop { visibility: hidden; }
 
+/* ---------- layar ---------- */
 dialog.lock {
   position: fixed; inset: 0; z-index: 999;
   width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
-  background: var(--bg); color: var(--text);
+  color: var(--text);
+  background:
+    radial-gradient(120% 60% at 50% -8%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+    var(--bg);
   display: none; place-items: center;
   overflow: auto;
 }
 dialog.lock[open] { display: grid; }
 dialog.lock:focus { outline: none; }
 dialog.lock::backdrop { background: var(--bg); }
+dialog.lock.leaving { animation: lock-leave .26s ease-in forwards; }
+@keyframes lock-leave { to { opacity: 0; transform: scale(1.04); } }
+
 .lock-inner {
   display: grid; justify-items: center; width: min(320px, 100%);
   padding: 24px 20px calc(20px + env(safe-area-inset-bottom));
 }
-.lock-ham { width: 76px; height: 76px; border-radius: 20px; box-shadow: 0 6px 18px rgb(0 0 0 / .12); }
-.lock-inner h2 { margin: 18px 0 14px; font-size: 19px; font-weight: 700; text-align: center; }
+.lock-inner h2 { margin: 14px 0 14px; font-size: 19px; font-weight: 700; text-align: center; }
+.lock-inner h2.swap { animation: lock-swap .3s cubic-bezier(.34, 1.56, .64, 1); }
+@keyframes lock-swap { from { opacity: 0; transform: translateY(8px); } }
 
-.lock-dots { display: flex; gap: 14px; height: 16px; align-items: center; }
+/* ---------- hamster ---------- */
+.lock-ham {
+  width: 128px; height: 128px; border-radius: 50%; overflow: hidden;
+  background: radial-gradient(circle at 50% 35%, #1a9d8c, #0f766e);
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--accent) 35%, transparent), inset 0 -6px 0 rgb(0 0 0 / .08);
+  animation: lock-pop .5s cubic-bezier(.34, 1.56, .64, 1) backwards;
+}
+.lock-ham svg { display: block; width: 100%; height: 100%; }
+.lock-ham svg g, .lock-ham svg path, .lock-ham svg ellipse { transform-box: fill-box; transform-origin: center; }
+@keyframes lock-pop { from { transform: scale(.4); opacity: 0; } }
+
+/* mengambang pelan */
+.lh-bob { animation: lh-bob 2.8s ease-in-out infinite alternate; }
+@keyframes lh-bob { from { transform: translateY(4px); } to { transform: translateY(-6px); } }
+/* ketukan tombol: badan memantul */
+.lock-ham.bump .lh-head { animation: lh-bump .22s ease-out; }
+@keyframes lh-bump { 40% { transform: scale(1.05, .95); } }
+/* kedip sesekali */
+.lh-eye { animation: lh-blink 4.2s infinite; }
+@keyframes lh-blink { 0%, 93%, 100% { transform: scaleY(1); } 96% { transform: scaleY(.1); } }
+/* telinga sesekali bergerak */
+.lh-ear-l { transform-origin: 70% 90% !important; animation: lh-ear-l 5s ease-in-out infinite; }
+.lh-ear-r { transform-origin: 30% 90% !important; animation: lh-ear-r 5s ease-in-out .15s infinite; }
+@keyframes lh-ear-l { 0%, 84%, 100% { transform: none; } 88%, 96% { transform: rotate(-14deg); } 92% { transform: rotate(6deg); } }
+@keyframes lh-ear-r { 0%, 84%, 100% { transform: none; } 88%, 96% { transform: rotate(14deg); } 92% { transform: rotate(-6deg); } }
+
+/* tangan: diam di perut, naik menutup mata saat PIN diketik 🙈 */
+.lh-paw { transition: transform .38s cubic-bezier(.34, 1.56, .64, 1); }
+.covering .lh-paw-l { transform: translate(6px, -170px) rotate(18deg); }
+.covering .lh-paw-r { transform: translate(-6px, -170px) rotate(-18deg); }
+.covering .lh-blush { transform: scale(1.2); }
+.lh-blush { opacity: .85; transition: transform .3s; }
+
+/* wajah: normal / senang / sedih */
+.lh-happy, .lh-sad, .lh-mouth-o, .lh-frown { opacity: 0; }
+[data-mood="happy"] .lh-eyes, [data-mood="happy"] .lh-mouth,
+[data-mood="sad"] .lh-eyes, [data-mood="sad"] .lh-mouth { opacity: 0; }
+[data-mood="happy"] .lh-happy, [data-mood="happy"] .lh-mouth-o,
+[data-mood="sad"] .lh-sad, [data-mood="sad"] .lh-frown { opacity: 1; }
+[data-mood="happy"] .lh-bob { animation: lh-jump .55s cubic-bezier(.3, 0, .4, 1); }
+@keyframes lh-jump {
+  0% { transform: translateY(0) scale(1); }
+  25% { transform: translateY(6px) scale(1.08, .92); }
+  55% { transform: translateY(-26px) scale(.96, 1.05) rotate(-4deg); }
+  80% { transform: translateY(2px) scale(1.05, .95); }
+  100% { transform: translateY(0); }
+}
+[data-mood="happy"] .lh-blush { transform: scale(1.25); }
+[data-mood="sad"] .lh-head { animation: lh-no .55s ease-in-out; }
+@keyframes lh-no { 20% { transform: rotate(-9deg); } 45% { transform: rotate(8deg); } 70% { transform: rotate(-5deg); } 90% { transform: rotate(2deg); } }
+[data-mood="sad"] .lh-ear-l { animation: none; transform: rotate(22deg); transition: transform .25s; }
+[data-mood="sad"] .lh-ear-r { animation: none; transform: rotate(-22deg); transition: transform .25s; }
+
+/* ---------- titik PIN ---------- */
+.lock-dots { display: flex; gap: 14px; height: 18px; align-items: center; }
 .lock-dots span {
   width: 14px; height: 14px; border-radius: 50%;
-  border: 2px solid var(--text-2); transition: background .12s, border-color .12s, transform .12s;
+  border: 2px solid color-mix(in srgb, var(--text-2) 80%, transparent);
+  transition: background .15s, border-color .15s;
 }
-.lock-dots span.on { background: var(--accent); border-color: var(--accent); transform: scale(1.1); }
-.lock-dots.shake { animation: lock-shake .4s; }
-@keyframes lock-shake { 20%, 60% { transform: translateX(-9px); } 40%, 80% { transform: translateX(9px); } }
+.lock-dots span.on {
+  background: var(--accent); border-color: var(--accent);
+  animation: dot-pop .3s cubic-bezier(.34, 1.8, .64, 1);
+}
+@keyframes dot-pop { 0% { transform: scale(.3); } 60% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.lock-dots.ok span { background: var(--in); border-color: var(--in); animation: dot-wave .45s ease-out calc(var(--i) * 45ms) both; }
+@keyframes dot-wave { 40% { transform: translateY(-9px) scale(1.15); } }
+.lock-dots.bad span { border-color: var(--danger); }
+.lock-dots.shake { animation: lock-shake .45s; }
+@keyframes lock-shake { 15%, 55% { transform: translateX(-10px); } 35%, 75% { transform: translateX(10px); } 90% { transform: translateX(-3px); } }
 
 .lock-msg { min-height: 40px; margin: 10px 0 6px; font-size: 13px; text-align: center; color: var(--text-2); }
-.lock-msg.bad { color: var(--danger); }
+.lock-msg.bad { color: var(--danger); animation: lock-swap .25s ease-out; }
 
+/* ---------- tombol angka ---------- */
 .lock-pad { display: grid; grid-template-columns: repeat(3, 72px); gap: 14px 26px; }
 .lock-pad button {
+  position: relative; isolation: isolate;
   width: 72px; height: 72px; border-radius: 50%; border: 0;
   background: var(--surface-2); color: var(--text);
   font-size: 28px; font-weight: 500; display: grid; place-items: center;
   -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+  transition: transform .28s cubic-bezier(.34, 1.8, .64, 1), background .2s, opacity .2s;
+  animation: key-in .42s cubic-bezier(.34, 1.56, .64, 1) calc(.08s + var(--n, 0) * 28ms) backwards;
 }
-.lock-pad button:active:not(:disabled) { background: var(--accent); color: var(--accent-ink); }
+@keyframes key-in { from { opacity: 0; transform: translateY(14px) scale(.7); } }
+.lock-pad button:active:not(:disabled) { transform: scale(.86); transition-duration: .06s; }
+/* riak saat ditekan */
+.lock-pad button::after {
+  content: ''; position: absolute; inset: 0; border-radius: 50%; z-index: -1;
+  background: var(--accent); opacity: 0;
+}
+.lock-pad button.tap::after { animation: key-ripple .42s ease-out; }
+@keyframes key-ripple { 0% { opacity: .38; transform: scale(.55); } 100% { opacity: 0; transform: scale(1.28); } }
 .lock-pad button:disabled { opacity: .45; }
 .lock-pad .lock-key-alt { background: none; font-size: 17px; font-weight: 700; color: var(--accent); }
 .lock-pad #lockDel { color: var(--text-2); }
-.lock-pad .lock-key-alt:active:not(:disabled) { background: var(--surface-2); color: var(--accent); }
+@media (hover: hover) { .lock-pad button:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 14%, var(--surface-2)); } }
 .lock-foot { display: flex; gap: 18px; margin-top: 18px; min-height: 24px; }
 
-@media (max-height: 600px) {
-  .lock-ham { width: 52px; height: 52px; border-radius: 14px; }
+@media (max-height: 640px) {
+  .lock-ham { width: 96px; height: 96px; }
   .lock-inner h2 { margin: 10px 0 10px; }
   .lock-pad { grid-template-columns: repeat(3, 62px); gap: 10px 22px; }
   .lock-pad button { width: 62px; height: 62px; }
 }
-@media (prefers-reduced-motion: reduce) { .lock-dots.shake { animation: none; } }
+@media (prefers-reduced-motion: reduce) {
+  dialog.lock *, dialog.lock *::after { animation: none !important; }
+  .lh-paw, .lock-pad button { transition: none; }
+}
 
-/* halaman pengaturan */
+/* ---------- halaman pengaturan ---------- */
 .lock-state { font-weight: 600; font-size: 16px; margin: 0 0 4px; }
 .lock-actions { margin-top: 18px; }

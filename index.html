@@ -56,7 +56,39 @@
   <!-- Layar kunci PIN (js/features/lock.js). Juga dipakai untuk membuat / mengecek PIN dari Pengaturan. -->
   <dialog id="lockScreen" class="lock" data-noclose tabindex="-1" aria-labelledby="lockTitle">
     <div class="lock-inner">
-      <img class="lock-ham" src="icons/icon.svg" alt="" width="76" height="76">
+      <div class="lock-ham" id="lockHam" aria-hidden="true">
+        <svg viewBox="46 66 420 420" width="128" height="128">
+          <g class="lh-bob">
+            <g class="lh-head">
+              <g class="lh-ear lh-ear-l"><ellipse cx="160" cy="138" rx="46" ry="44" fill="#c97a36"/><ellipse cx="160" cy="142" rx="27" ry="25" fill="#f2a3a0"/></g>
+              <g class="lh-ear lh-ear-r"><ellipse cx="352" cy="138" rx="46" ry="44" fill="#c97a36"/><ellipse cx="352" cy="142" rx="27" ry="25" fill="#f2a3a0"/></g>
+              <path d="M256 112 C368 112 418 200 414 296 C410 392 346 444 256 444 C166 444 102 392 98 296 C94 200 144 112 256 112 Z" fill="#e39a52"/>
+              <path d="M256 186 C326 186 368 236 366 300 C364 382 318 432 256 432 C194 432 148 382 146 300 C144 236 186 186 256 186 Z" fill="#fde9cf"/>
+              <ellipse cx="164" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+              <ellipse cx="348" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+              <ellipse class="lh-blush" cx="166" cy="272" rx="22" ry="13" fill="#f5a9a6"/>
+              <ellipse class="lh-blush" cx="346" cy="272" rx="22" ry="13" fill="#f5a9a6"/>
+              <path d="M256 120 C248 140 248 160 256 176 C264 160 264 140 256 120 Z" fill="#c97a36" opacity=".55"/>
+              <g class="lh-eyes">
+                <g class="lh-eye"><circle cx="206" cy="226" r="19" fill="#2a1d14"/><circle cx="212" cy="219" r="7" fill="#fff"/></g>
+                <g class="lh-eye"><circle cx="306" cy="226" r="19" fill="#2a1d14"/><circle cx="312" cy="219" r="7" fill="#fff"/></g>
+              </g>
+              <g class="lh-happy" fill="none" stroke="#2a1d14" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M186 232 Q206 206 226 232"/><path d="M286 232 Q306 206 326 232"/>
+              </g>
+              <g class="lh-sad" fill="none" stroke="#2a1d14" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M190 212 L222 226 L190 240"/><path d="M322 212 L290 226 L322 240"/>
+              </g>
+              <path d="M244 252 Q256 244 268 252 Q264 264 256 266 Q248 264 244 252 Z" fill="#e2707a"/>
+              <path class="lh-mouth" d="M256 266 V276 M256 276 Q245 287 234 280 M256 276 Q267 287 278 280" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>
+              <path class="lh-mouth-o" d="M240 274 Q256 270 272 274 Q268 298 256 299 Q244 298 240 274 Z" fill="#8a2f3a"/>
+              <path class="lh-frown" d="M240 290 Q256 276 272 290" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>
+            </g>
+            <g class="lh-paw lh-paw-l"><ellipse cx="200" cy="398" rx="40" ry="32" fill="#e39a52"/><path d="M184 384 v18 M200 381 v21 M216 384 v18" stroke="#c97a36" stroke-width="5" stroke-linecap="round"/></g>
+            <g class="lh-paw lh-paw-r"><ellipse cx="312" cy="398" rx="40" ry="32" fill="#e39a52"/><path d="M296 384 v18 M312 381 v21 M328 384 v18" stroke="#c97a36" stroke-width="5" stroke-linecap="round"/></g>
+          </g>
+        </svg>
+      </div>
       <h2 id="lockTitle">Masukkan PIN</h2>
       <div id="lockDots" class="lock-dots" aria-hidden="true"></div>
       <p id="lockMsg" class="lock-msg" role="status"></p>

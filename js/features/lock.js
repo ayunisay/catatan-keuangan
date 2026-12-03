@@ -118,9 +118,22 @@ const waitLeft = () => (cfg && cfg.until ? Math.max(0, cfg.until - Date.now()) :
 
 function renderPad() {
   if (!pad) return;
-  $('#lockTitle').textContent = pad.title;
+  const title = $('#lockTitle');
+  if (title.textContent !== pad.title) {
+    title.textContent = pad.title;
+    replay(title, 'swap');
+  }
   const n = pad.len || PIN_LEN;
-  $('#lockDots').replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { class: i < entry.length ? 'on' : '' })));
+  const dots = $('#lockDots');
+  if (dots.children.length !== n) {
+    dots.replaceChildren(...Array.from({ length: n }, (_, i) => h('span', { style: `--i:${i}` })));
+  }
+  [...dots.children].forEach((d, i) => d.classList.toggle('on', i < entry.length || !!pad.ok));
+  dots.classList.toggle('ok', !!pad.ok);
+  dots.classList.toggle('bad', pad.mood === 'sad');
+  dlg.dataset.mood = pad.mood || '';
+  // hamster menutup mata selama PIN diketik (biar nggak ngintip 🙈)
+  dlg.classList.toggle('covering', entry.length > 0 && !pad.mood);
 
   const left = pad.mode === 'unlock' || pad.mode === 'verify' ? waitLeft() : 0;
   $('#lockMsg').textContent = left ? `Terlalu banyak salah. Coba lagi dalam ${Math.ceil(left / 1000)} detik.` : (pad.msg || '');
@@ -143,8 +156,31 @@ function renderPad() {
   $('#lockCancel').hidden = pad.mode === 'unlock';
 }
 
+/** Ulang animasi CSS: lepas class, paksa reflow, pasang lagi. */
+function replay(el, cls) {
+  el.classList.remove(cls);
+  void el.offsetWidth;
+  el.classList.add(cls);
+}
+const calm = matchMedia('(prefers-reduced-motion: reduce)');
+const pause = (ms) => new Promise((r) => setTimeout(r, calm.matches ? Math.min(ms, 120) : ms));
+let sadTimer = null;
+
+/** PIN benar: hamster senang, titik jadi hijau. */
+async function celebrate() {
+  pad.mood = 'happy';
+  pad.ok = true;
+  pad.msg = '';
+  pad.bad = false;
+  renderPad();
+  if (navigator.vibrate) navigator.vibrate(25);
+  await pause(560);
+}
+
 function openPad(p, { modal = true } = {}) {
-  pad = { msg: '', bad: false, ...p };
+  clearTimeout(sadTimer);
+  pad = { msg: '', bad: false, ...p, mood: '', ok: false };
+  dlg.classList.remove('leaving');
   entry = '';
   renderPad();
   if (!dlg.open) {
@@ -154,6 +190,7 @@ function openPad(p, { modal = true } = {}) {
   dlg.focus(); // fokus ke layar kunci (bukan tombol "1"); ketikan keyboard tetap ditangkap
 }
 function closePad(result) {
+  clearTimeout(sadTimer);
   const p = pad;
   pad = null;
   entry = '';
@@ -164,13 +201,15 @@ function closePad(result) {
 function shake(msg) {
   pad.msg = msg;
   pad.bad = true;
+  pad.mood = 'sad';
   entry = '';
   renderPad();
-  const box = $('#lockDots');
-  box.classList.remove('shake');
-  void box.offsetWidth; // ulang animasi
-  box.classList.add('shake');
-  if (navigator.vibrate) navigator.vibrate(80);
+  replay($('#lockDots'), 'shake');
+  if (navigator.vibrate) navigator.vibrate([60, 40, 60]);
+  clearTimeout(sadTimer);
+  sadTimer = setTimeout(() => {
+    if (pad && pad.mood === 'sad') { pad.mood = ''; renderPad(); }
+  }, 1100);
 }
 
 async function submit() {
@@ -181,7 +220,12 @@ async function submit() {
     return;
   }
   if (pad.mode === 'confirm') {
-    if (entry === pad.first) { closePad(entry); return; }
+    if (entry === pad.first) {
+      busy = true;
+      try { await celebrate(); } finally { busy = false; }
+      closePad(entry);
+      return;
+    }
     const { resolve } = pad;
     openPad({ mode: 'new', title: 'Buat PIN baru (6 angka)', len: PIN_LEN, resolve });
     shake('PIN tidak sama. Ulangi dari awal.');
@@ -197,13 +241,13 @@ async function submit() {
   } finally {
     busy = false;
   }
+  if (ok) busy = true; // kunci tombol selama animasi senang (dilepas di finishOk)
   if (!pad) return;
   if (ok) {
     cfg.fails = 0;
     cfg.until = 0;
     store();
-    if (pad.mode === 'unlock') unlock();
-    else closePad(true);
+    await finishOk();
     return;
   }
   cfg.fails = (cfg.fails || 0) + 1;
@@ -218,7 +262,9 @@ function press(k) {
   entry += k;
   pad.msg = '';
   pad.bad = false;
+  if (pad.mood === 'sad') pad.mood = '';
   renderPad();
+  replay($('#lockHam'), 'bump');
   if (pad.len && entry.length === pad.len) setTimeout(submit, 90); // biar titik terakhir sempat terlihat
 }
 function backspace() {
@@ -228,9 +274,13 @@ function backspace() {
 }
 
 $('#lockPad').addEventListener('click', (e) => {
+  const any = e.target.closest('button');
+  if (any && !any.disabled) replay(any, 'tap'); // efek riak
   const b = e.target.closest('button[data-k]');
   if (b) press(b.dataset.k);
 });
+// urutan muncul tombol (animasi masuk bertahap)
+$('#lockPad').querySelectorAll('button').forEach((b, i) => b.style.setProperty('--n', i));
 $('#lockDel').addEventListener('click', backspace);
 $('#lockAlt').addEventListener('click', () => {
   if (!pad) return;
@@ -264,10 +314,35 @@ function lock({ modal = true } = {}) {
 }
 
 function unlock() {
+  const wasLocked = isLocked();
   root.classList.remove('app-locked');
   hiddenAt = 0;
   rememberSeen(true);
   closePad(true);
+  if (wasLocked && !calm.matches) {
+    for (const el of document.body.children) {
+      if (el !== dlg && el.tagName !== 'SCRIPT' && el.tagName !== 'DIALOG') {
+        el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: 'ease-out' });
+      }
+    }
+  }
+}
+
+/** Setelah PIN / sidik jari benar: rayakan, lalu buka (layar kunci) atau selesai (cek PIN dari Pengaturan). */
+async function finishOk() {
+  busy = true;
+  try {
+    await celebrate();
+    if (pad && pad.mode === 'unlock') {
+      dlg.classList.add('leaving');
+      await pause(260);
+    }
+  } finally {
+    busy = false;
+  }
+  if (!pad) return;
+  if (pad.mode === 'unlock') unlock();
+  else closePad(true);
 }
 
 let bioTried = false;
@@ -280,7 +355,7 @@ async function tryBio(fromTap) {
       cfg.fails = 0;
       cfg.until = 0;
       store();
-      if (pad && pad.mode === 'unlock') unlock();
+      if (pad && pad.mode === 'unlock') await finishOk();
     }
   } catch (err) {
     // dibatalkan / HP minta ketukan dulu (iOS): biarkan, tombol sidik jari tetap ada
