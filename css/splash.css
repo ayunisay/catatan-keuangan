@@ -1,4 +1,4 @@
-/* Animasi pembuka Hamcounting (~2,9 detik, ketuk untuk lewati).
+/* Animasi pembuka Hamcounting (~3,5 detik, ketuk untuk lewati).
    Alur: muncul -> loncat-loncat 3x (squash & stretch, telinga mengepak, badan bergoyang)
    -> koin jatuh -> lompat girang: mata ^^, mulut terbuka, pipi menggembung, hati melayang
    -> judul bergelombang -> memudar. Hilang sendiri lewat CSS walau JS gagal dimuat. */
@@ -6,14 +6,24 @@
   position: fixed; inset: 0; z-index: 1000;
   display: grid; place-items: center;
   background: radial-gradient(circle at 50% 42%, #14917f 0%, #0f766e 55%, #0b5e57 100%);
-  animation: sp-out .35s ease-in 2.6s forwards;
+  animation: sp-bg-out .55s ease-out 2.95s forwards;
   cursor: pointer;
 }
 .no-splash .splash { display: none; }
 .splash.hide { animation: sp-out .25s ease-in forwards; }
 @keyframes sp-out { to { opacity: 0; transform: scale(1.06); visibility: hidden; pointer-events: none; } }
+/* penutup: hamster & judul mengecil sambil memudar, lalu latar memudar pelan memperlihatkan app */
+@keyframes sp-bg-out { to { opacity: 0; visibility: hidden; pointer-events: none; } }
 
-.splash-stage { display: grid; justify-items: center; transform: translateY(-4vh); }
+.splash-stage {
+  display: grid; justify-items: center; transform: translateY(-4vh);
+  animation: sp-stage-out .45s cubic-bezier(.5, 0, .75, 0) 2.6s forwards;
+}
+@keyframes sp-stage-out {
+  0% { opacity: 1; transform: translateY(-4vh) scale(1); }
+  30% { opacity: 1; transform: translateY(-4vh) scale(1.04); }
+  100% { opacity: 0; transform: translateY(-6vh) scale(.82); }
+}
 .splash-ham { overflow: visible; width: min(220px, 52vw); height: auto; }
 .splash-ham [class^="sp-"], .splash-ham [class*=" sp-"] { transform-box: fill-box; transform-origin: center; }
 
