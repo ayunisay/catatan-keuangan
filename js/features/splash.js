@@ -8,7 +8,7 @@ if (el) {
     done();
   } else {
     el.addEventListener('click', () => { el.classList.add('hide'); setTimeout(done, 260); });
-    // CSS menghilangkannya di ~2,4 detik sejak halaman mulai dimuat
-    setTimeout(done, Math.max(0, 2500 - performance.now()));
+    // CSS menghilangkannya di ~2,95 detik sejak halaman mulai dimuat
+    setTimeout(done, Math.max(0, 3050 - performance.now()));
   }
 }

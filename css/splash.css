@@ -1,10 +1,12 @@
-/* Animasi pembuka: hamster muncul, koin jatuh, kedip, pipi menggembung, judul memantul.
-   Total ~2,4 detik; hilang sendiri lewat CSS (aman walau JS gagal), bisa diketuk untuk lewati. */
+/* Animasi pembuka Hamcounting (~2,9 detik, ketuk untuk lewati).
+   Alur: muncul -> loncat-loncat 3x (squash & stretch, telinga mengepak, badan bergoyang)
+   -> koin jatuh -> lompat girang: mata ^^, mulut terbuka, pipi menggembung, hati melayang
+   -> judul bergelombang -> memudar. Hilang sendiri lewat CSS walau JS gagal dimuat. */
 .splash {
   position: fixed; inset: 0; z-index: 1000;
   display: grid; place-items: center;
   background: radial-gradient(circle at 50% 42%, #14917f 0%, #0f766e 55%, #0b5e57 100%);
-  animation: sp-out .35s ease-in 2.05s forwards;
+  animation: sp-out .35s ease-in 2.6s forwards;
   cursor: pointer;
 }
 .no-splash .splash { display: none; }
@@ -13,57 +15,117 @@
 
 .splash-stage { display: grid; justify-items: center; transform: translateY(-4vh); }
 .splash-ham { overflow: visible; width: min(220px, 52vw); height: auto; }
-.splash-ham [class^="sp-"] { transform-box: fill-box; transform-origin: center; }
+.splash-ham [class^="sp-"], .splash-ham [class*=" sp-"] { transform-box: fill-box; transform-origin: center; }
 
-/* hamster muncul dengan memantul */
-.sp-pop { transform-origin: 50% 100% !important; animation: sp-pop .55s cubic-bezier(.34, 1.56, .64, 1) both; }
-@keyframes sp-pop {
-  0% { transform: translateY(60px) scale(.4, .3); opacity: 0; }
-  60% { transform: translateY(-8px) scale(1.06, .96); opacity: 1; }
-  100% { transform: none; }
+/* ---- irama loncatan: 3 loncatan kecil + 1 loncatan girang ---- */
+:root { --hop: .5s; --hop-start: .3s; }
+
+/* muncul dari bawah */
+.sp-in { animation: sp-in .35s cubic-bezier(.34, 1.56, .64, 1) both; }
+@keyframes sp-in { from { transform: translateY(80px) scale(.5); opacity: 0; } to { transform: none; opacity: 1; } }
+
+/* naik-turun */
+.sp-hop { animation: sp-hop var(--hop) ease-in-out var(--hop-start) 3, sp-bighop .7s ease-in-out 1.85s; }
+@keyframes sp-hop {
+  0%, 18% { transform: translateY(0); }
+  55% { transform: translateY(-58px); }
+  88%, 100% { transform: translateY(0); }
 }
-/* telinga goyang sedikit */
-.sp-ears { animation: sp-ears .5s ease-in-out .5s 2 alternate; }
-@keyframes sp-ears { to { transform: rotate(-4deg); } }
-/* kedip */
-.sp-eye { animation: sp-blink .22s ease-in-out 1s; }
+@keyframes sp-bighop {
+  0%, 15% { transform: translateY(0); }
+  50% { transform: translateY(-95px) rotate(-6deg); }
+  85%, 100% { transform: translateY(0); }
+}
+
+/* gepeng & memanjang (titik tumpu di kaki) */
+.sp-squash { transform-origin: 50% 100% !important; animation: sp-squash var(--hop) ease-in-out var(--hop-start) 3, sp-squash .7s ease-in-out 1.85s; }
+@keyframes sp-squash {
+  0% { transform: scale(1, 1); }
+  14% { transform: scale(1.16, .82); }   /* ancang-ancang */
+  32% { transform: scale(.88, 1.14); }   /* melesat */
+  55% { transform: scale(1.02, .98); }
+  80% { transform: scale(.94, 1.07); }
+  90% { transform: scale(1.18, .8); }    /* mendarat */
+  100% { transform: scale(1, 1); }
+}
+
+/* badan bergoyang kiri-kanan */
+.sp-sway { animation: sp-sway .5s ease-in-out .3s 5 alternate; }
+@keyframes sp-sway { from { transform: rotate(-5deg); } to { transform: rotate(5deg); } }
+
+/* telinga mengepak bergantian (poros di pangkal telinga) */
+.sp-ear-l { transform-origin: 70% 90% !important; animation: sp-ear-l .18s ease-in-out .2s 14 alternate; }
+.sp-ear-r { transform-origin: 30% 90% !important; animation: sp-ear-r .18s ease-in-out .29s 14 alternate; }
+@keyframes sp-ear-l { from { transform: rotate(12deg); } to { transform: rotate(-24deg); } }
+@keyframes sp-ear-r { from { transform: rotate(-12deg); } to { transform: rotate(24deg); } }
+
+/* kedip, lalu mata senang ^^ saat dapat koin */
+.sp-eye { animation: sp-blink .2s ease-in-out .9s; }
 @keyframes sp-blink { 50% { transform: scaleY(.1); } }
-/* pipi menggembung seperti menyimpan uang */
-.sp-cheek { animation: sp-puff .45s ease-in-out 1.05s; }
-@keyframes sp-puff { 40% { transform: scale(1.18); } 70% { transform: scale(1.08); } }
-/* uang kertas bergoyang */
-.sp-note { animation: sp-wiggle .16s ease-in-out .55s 4 alternate; }
-@keyframes sp-wiggle { from { transform: rotate(-4deg); } to { transform: rotate(4deg); } }
-/* koin jatuh, memantul, berputar */
-.sp-coin { animation: sp-drop .75s cubic-bezier(.3, 0, .5, 1) .35s both; }
+.sp-eyes { animation: sp-hide 1s steps(1) 1.85s forwards; }
+.sp-happy { opacity: 0; animation: sp-show 1s steps(1) 1.85s forwards; }
+@keyframes sp-hide { 0%, 100% { opacity: 0; } }
+@keyframes sp-show { 0%, 100% { opacity: 1; } }
+.sp-mouth { animation: sp-hide 1s steps(1) 1.85s forwards; }
+.sp-mouth-open { opacity: 0; animation: sp-show 1s steps(1) 1.85s forwards, sp-chomp .18s ease-in-out 1.85s 4 alternate; }
+@keyframes sp-chomp { to { transform: scaleY(.55); } }
+
+/* pipi menggembung */
+.sp-cheek { animation: sp-puff .5s ease-in-out 1.9s 2 alternate; }
+@keyframes sp-puff { to { transform: scale(1.2); } }
+
+/* uang kertas dikibas-kibaskan */
+.sp-note { animation: sp-wiggle .15s ease-in-out .35s 10 alternate; }
+@keyframes sp-wiggle { from { transform: rotate(-6deg); } to { transform: rotate(6deg); } }
+
+/* koin jatuh dan memantul, sambil berputar */
+.sp-coin { animation: sp-drop .75s cubic-bezier(.35, 0, .6, 1) 1.15s both; }
 @keyframes sp-drop {
-  0% { transform: translateY(-420px) scaleX(1); opacity: 0; }
-  15% { opacity: 1; }
-  55% { transform: translateY(0) scaleX(.2); }
-  70% { transform: translateY(-46px) scaleX(1); }
-  85% { transform: translateY(0) scaleX(.6); }
-  93% { transform: translateY(-10px) scaleX(1); }
+  0% { transform: translateY(-460px); opacity: 0; }
+  10% { opacity: 1; }
+  60% { transform: translateY(0); }
+  75% { transform: translateY(-50px); }
+  88% { transform: translateY(0); }
+  94% { transform: translateY(-12px); }
   100% { transform: none; }
 }
-/* kilau */
-.sp-sparkle { opacity: 0; animation: sp-sparkle .6s ease-out 1.05s both; }
-@keyframes sp-sparkle { 0% { opacity: 0; transform: scale(.3) rotate(-30deg); } 50% { opacity: 1; } 100% { opacity: 0; transform: scale(1.2) rotate(20deg); } }
+.sp-coin-spin { animation: sp-spin .22s linear 1.15s 4; }
+@keyframes sp-spin { 50% { transform: scaleX(.12); } }
 
-/* bayangan di bawah hamster */
-.splash-shadow {
-  width: 120px; height: 14px; margin-top: -6px; border-radius: 50%;
-  background: rgba(0, 0, 0, .18); animation: sp-shadow .55s ease-out both;
+/* hati melayang & kilau */
+.sp-heart { opacity: 0; }
+.sp-heart-1 { animation: sp-float 1s ease-out 1.95s both; }
+.sp-heart-2 { animation: sp-float 1s ease-out 2.1s both; }
+@keyframes sp-float {
+  0% { opacity: 0; transform: translateY(20px) scale(.4); }
+  25% { opacity: 1; transform: translateY(0) scale(1.1); }
+  100% { opacity: 0; transform: translateY(-70px) scale(.9) rotate(12deg); }
 }
-@keyframes sp-shadow { from { transform: scaleX(.3); opacity: 0; } }
+.sp-sparkle { opacity: 0; animation: sp-twinkle .7s ease-out 1.8s both; }
+@keyframes sp-twinkle {
+  0% { opacity: 0; transform: scale(.3) rotate(-30deg); }
+  40% { opacity: 1; transform: scale(1.15) rotate(10deg); }
+  100% { opacity: 0; transform: scale(.8) rotate(25deg); }
+}
 
-/* judul: huruf memantul satu per satu */
+/* bayangan mengecil saat hamster di udara */
+.splash-shadow {
+  width: 120px; height: 14px; margin-top: -6px; border-radius: 50%; background: rgba(0, 0, 0, .2);
+  animation: sp-shadow var(--hop) ease-in-out var(--hop-start) 3, sp-shadow-big .7s ease-in-out 1.85s;
+}
+@keyframes sp-shadow { 0%, 18%, 88%, 100% { transform: scaleX(1); opacity: 1; } 55% { transform: scaleX(.6); opacity: .5; } }
+@keyframes sp-shadow-big { 0%, 15%, 85%, 100% { transform: scaleX(1); opacity: 1; } 50% { transform: scaleX(.45); opacity: .35; } }
+
+/* judul: masuk satu per satu, lalu bergelombang */
 .splash-title {
   margin-top: 18px; color: #fff; font-size: 30px; font-weight: 800; letter-spacing: .01em;
   text-shadow: 0 2px 0 rgba(0, 0, 0, .12);
 }
 .splash-title span {
   display: inline-block;
-  animation: sp-letter .5s cubic-bezier(.34, 1.56, .64, 1) both;
-  animation-delay: calc(.6s + var(--i) * .045s);
+  animation:
+    sp-letter .45s cubic-bezier(.34, 1.56, .64, 1) calc(.45s + var(--i) * .045s) both,
+    sp-wave .5s ease-in-out calc(1.5s + var(--i) * .06s) 2;
 }
 @keyframes sp-letter { 0% { transform: translateY(24px) scale(.6); opacity: 0; } 100% { transform: none; opacity: 1; } }
+@keyframes sp-wave { 50% { transform: translateY(-9px); } }
