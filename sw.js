@@ -1,9 +1,17 @@
 // Ganti versi ini setiap kali ada file yang diubah, supaya cache lama dibuang.
 // File baru (css/js) WAJIB ditambahkan ke ASSETS di bawah, kalau tidak app gagal jalan offline.
-const CACHE = 'catatan-keuangan-v26';
+const CACHE = 'catatan-keuangan-v27';
 // SDK Firebase (dari CDN, hanya dimuat kalau sinkron dipakai). URL-nya berversi, jadi cukup cache-first.
 const SDK_CACHE = 'firebase-sdk-12.12.0';
 const SDK_PREFIX = 'https://www.gstatic.com/firebasejs/';
+// Mesin scan struk (Tesseract.js) + data bahasa: diunduh saat pertama dipakai, URL berversi -> cache-first.
+const OCR_CACHE = 'ocr-tesseract-7.0.0-ind-1.0.0';
+const OCR_PREFIXES = [
+  'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/',
+  'https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0/',
+  'https://cdn.jsdelivr.net/npm/@tesseract.js-data/ind@1.0.0/',
+];
+const VENDOR = [[SDK_CACHE, [SDK_PREFIX]], [OCR_CACHE, OCR_PREFIXES]];
 const ASSETS = [
   './',
   './index.html',
@@ -19,6 +27,7 @@ const ASSETS = [
   './css/receipts.css',
   './css/forecast.css',
   './css/sync.css',
+  './css/reminder.css',
   './css/lock.css',
   './css/splash.css',
   './css/layout.css',
@@ -41,12 +50,15 @@ const ASSETS = [
   './js/features/transactions/list.js',
   './js/features/transactions/form.js',
   './js/features/receipts.js',
+  './js/features/ocr.js',
+  './js/features/ocr-parse.js',
   './js/features/stats.js',
   './js/features/forecast.js',
   './js/features/settings.js',
   './js/features/reset.js',
   './js/features/categories.js',
   './js/features/backup.js',
+  './js/features/backup-reminder.js',
   './js/features/theme.js',
   './js/features/privacy.js',
   './js/features/pwa.js',
@@ -73,7 +85,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SDK_CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && !VENDOR.some(([v]) => v === k)).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -81,12 +93,13 @@ self.addEventListener('activate', (e) => {
 // Stale-while-revalidate: tampilkan dari cache (cepat & offline), update di belakang layar.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
-  if (req.method === 'GET' && req.url.startsWith(SDK_PREFIX)) {
-    e.respondWith(caches.open(SDK_CACHE).then(async (cache) => {
-      const hit = await cache.match(req);
+  const vendor = req.method === 'GET' && VENDOR.find(([, prefixes]) => prefixes.some((p) => req.url.startsWith(p)));
+  if (vendor) {
+    e.respondWith(caches.open(vendor[0]).then(async (cache) => {
+      const hit = await cache.match(req, { ignoreVary: true });
       if (hit) return hit;
       const res = await fetch(req);
-      if (res.ok) cache.put(req, res.clone());
+      if (res.ok || res.type === 'opaque') cache.put(req, res.clone());
       return res;
     }));
     return;

@@ -17,10 +17,12 @@ import { renderList } from './features/transactions/list.js';
 import { renderStats } from './features/stats.js';
 import { refreshSettings } from './features/settings.js';
 import { renderForecast } from './features/forecast.js';
+import { renderBackupNudge } from './features/backup-reminder.js';
 // fitur yang cukup di-import (memasang listener sendiri)
 import './features/tabs.js';
 import './features/transactions/form.js';
 import './features/receipts.js';
+import './features/ocr.js';
 import './features/categories.js';
 import './features/backup.js';
 import './features/reset.js';
@@ -35,6 +37,7 @@ function render() {
   if (ui.wallet !== 'all' && !walletById(ui.wallet)) ui.wallet = 'all';
   renderWallets();
   renderSummary();
+  renderBackupNudge();
   const renderStatsPanel = () => { renderForecast(); renderStats(); };
   if (isWide()) {
     // desktop lebar: transaksi & statistik tampil bersamaan

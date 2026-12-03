@@ -24,12 +24,17 @@ export const ui = {
   editWalletId: null,
   theme: ['light', 'dark'].includes(saved.theme) ? saved.theme : 'auto',
   hideAmounts: saved.hideAmounts === true, // mode privasi
+  backupRemind: [0, 7, 14, 30].includes(saved.backupRemind) ? saved.backupRemind : 14, // hari; 0 = mati
+  backupSnooze: Number.isFinite(saved.backupSnooze) ? saved.backupSnooze : 0,           // "Nanti" sampai kapan
 };
 
 /** Simpan pilihan yang perlu diingat antar sesi. */
 export function saveUi() {
   try {
-    localStorage.setItem(UI_KEY, JSON.stringify({ wallet: ui.wallet, lastWallet: ui.lastWallet, theme: ui.theme, hideAmounts: ui.hideAmounts }));
+    localStorage.setItem(UI_KEY, JSON.stringify({
+      wallet: ui.wallet, lastWallet: ui.lastWallet, theme: ui.theme, hideAmounts: ui.hideAmounts,
+      backupRemind: ui.backupRemind, backupSnooze: ui.backupSnooze,
+    }));
   } catch (_) { /* abaikan */ }
 }
 

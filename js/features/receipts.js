@@ -6,7 +6,26 @@ import { toast } from '../core/toast.js';
 import { photos, compressImage, keepPhotos } from '../core/photo-store.js';
 
 // orig: id foto yang tersimpan; blob: foto baru (belum disimpan); removed: foto lama dihapus
-const photo = { orig: null, blob: null, removed: false, url: null, token: 0 };
+// file: file asli dari kamera/galeri (resolusi penuh, dipakai untuk scan struk)
+const photo = { orig: null, blob: null, file: null, removed: false, url: null, token: 0 };
+
+/* ---------- penghubung ke scan struk (features/ocr.js) ---------- */
+let scanNext = false;
+const pickedHooks = [];
+/** Dipanggil setiap ada foto baru dipilih: fn({ auto }) — auto = dipilih lewat tombol "Scan struk". */
+export const onPhotoPicked = (fn) => pickedHooks.push(fn);
+/** Buka kamera, lalu langsung scan foto yang diambil. */
+export function pickForScan() {
+  scanNext = true;
+  $('#rcCamera').click();
+}
+/** Foto yang akan di-scan: file asli kalau baru dipilih, kalau tidak foto yang tersimpan. */
+export async function scanSource() {
+  if (photo.file) return photo.file;
+  if (photo.blob) return photo.blob;
+  if (photo.orig && !photo.removed) return photos.get(photo.orig).catch(() => null);
+  return null;
+}
 
 function setPreview(blob, info) {
   if (photo.url) URL.revokeObjectURL(photo.url);
@@ -21,7 +40,8 @@ function setPreview(blob, info) {
 /** Dipanggil saat form transaksi dibuka. */
 export async function resetPhoto(receiptId) {
   const token = ++photo.token;
-  Object.assign(photo, { orig: receiptId || null, blob: null, removed: false });
+  Object.assign(photo, { orig: receiptId || null, blob: null, file: null, removed: false });
+  scanNext = false;
   setPreview(null);
   if (!receiptId) return;
   $('#rcActions').hidden = true;
@@ -64,7 +84,11 @@ async function pickPhoto(input) {
   try {
     const blob = await compressImage(file);
     photo.blob = blob;
+    photo.file = file;
     setPreview(blob, `Foto baru · ${kb(blob.size)}`);
+    const auto = scanNext;
+    scanNext = false;
+    pickedHooks.forEach((fn) => fn({ auto }));
   } catch (err) {
     console.error(err);
     toast('Foto tidak bisa dibaca. Coba format JPG/PNG.');
@@ -78,6 +102,7 @@ $('#rcCamera').addEventListener('change', (e) => pickPhoto(e.target));
 $('#rcGallery').addEventListener('change', (e) => pickPhoto(e.target));
 $('#rcRemove').addEventListener('click', () => {
   photo.blob = null;
+  photo.file = null;
   if (photo.orig) photo.removed = true;
   setPreview(null);
 });
@@ -92,6 +117,7 @@ $('#photoDialog').addEventListener('click', (e) => { if (e.target.id === 'photoF
 
 $('#txDialog').addEventListener('close', () => {
   photo.token++;
+  photo.file = null;
   if ($('#photoDialog').open) $('#photoDialog').close();
   setPreview(null);
 });

@@ -3,9 +3,11 @@ import { $, download } from '../core/dom.js';
 import { todayStr } from '../core/format.js';
 import { state, save, normalize, walletById, walletName } from '../core/store.js';
 import { render } from '../core/render.js';
+import { ui } from '../core/ui-state.js';
 import { toast } from '../core/toast.js';
 import { photos, blobToDataUrl, cleanupPhotos } from '../core/photo-store.js';
 import { registerPage } from './settings.js';
+import { renderRemindSettings, REMIND_TEXT } from './backup-reminder.js';
 
 const lastBackupText = () => (state.lastBackup
   ? new Date(state.lastBackup).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' })
@@ -13,10 +15,11 @@ const lastBackupText = () => (state.lastBackup
 
 registerPage('backup', {
   title: 'Backup & restore',
-  summary: () => `Backup terakhir: ${lastBackupText()}`,
+  summary: () => `Backup terakhir: ${lastBackupText()} · ${REMIND_TEXT[ui.backupRemind]}`,
   render: () => {
     const nPhotos = state.tx.filter((t) => t.receipt).length;
     $('#backupInfo').textContent = `${state.tx.length} transaksi · ${nPhotos} foto struk · Backup terakhir: ${lastBackupText()}`;
+    renderRemindSettings();
   },
 });
 

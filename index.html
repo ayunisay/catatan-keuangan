@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/receipts.css">
   <link rel="stylesheet" href="css/forecast.css">
   <link rel="stylesheet" href="css/sync.css">
+  <link rel="stylesheet" href="css/reminder.css">
   <link rel="stylesheet" href="css/lock.css">
   <link rel="stylesheet" href="css/splash.css">
   <link rel="stylesheet" href="css/layout.css"><!-- terakhir: aturan desktop menimpa tampilan HP -->
@@ -219,6 +220,16 @@
         <div><span class="label">Selisih</span><strong id="mNet">Rp 0</strong></div>
       </div>
     </section>
+
+    <!-- Pengingat backup (js/features/backup-reminder.js) -->
+    <div class="card backup-nudge" id="backupNudge" role="status" hidden>
+      <span class="bn-icon" aria-hidden="true">💾</span>
+      <div class="bn-text"><b id="bnTitle"></b><small id="bnSub"></small></div>
+      <div class="bn-btns">
+        <button type="button" class="btn primary" id="bnNow">Backup sekarang</button>
+        <button type="button" class="btn" id="bnLater">Nanti</button>
+      </div>
+    </div>
     </aside>
 
     <div class="main-col">
@@ -331,16 +342,22 @@
         <div class="receipt-actions" id="rcActions">
           <button type="button" class="btn" id="rcCameraBtn">📷 Kamera</button>
           <button type="button" class="btn" id="rcGalleryBtn">🖼️ Galeri</button>
+          <button type="button" class="btn primary rc-scan-btn" id="rcScanBtn">🔍 Scan struk &amp; isi otomatis</button>
         </div>
         <div class="receipt-preview" id="rcPreview" hidden>
           <button type="button" class="thumb" id="rcThumb" aria-label="Lihat foto struk ukuran penuh"><img id="rcImg" alt="Foto struk"></button>
           <div class="receipt-side">
             <span class="muted small" id="rcInfo"></span>
             <div class="receipt-btns">
+              <button type="button" class="btn primary" id="rcRead">🔍 Isi otomatis</button>
               <button type="button" class="btn" id="rcReplace">Ganti</button>
               <button type="button" class="btn danger" id="rcRemove">Hapus foto</button>
             </div>
           </div>
+        </div>
+        <div class="rc-scan" id="rcScan" role="status" hidden>
+          <div class="rc-scan-bar" id="rcScanBar"><span id="rcScanFill"></span></div>
+          <span id="rcScanText"></span>
         </div>
         <p class="muted small rc-elsewhere" id="rcElsewhere" hidden>📎 Foto struk tersimpan di perangkat lain (foto tidak ikut disinkron).</p>
         <input type="file" accept="image/*" capture="environment" id="rcCamera" hidden>
@@ -487,6 +504,14 @@
           <input type="file" id="importFile" accept="application/json,.json" hidden>
         </div>
         <p class="muted small">Data cuma disimpan di perangkat ini (di browser). Rutin export backup, apalagi sebelum clear data browser atau ganti HP.</p>
+        <h3>Pengingat backup</h3>
+        <div class="seg seg-lg" id="remindSeg">
+          <button type="button" data-days="0">Mati</button>
+          <button type="button" data-days="7">7 hari</button>
+          <button type="button" data-days="14">14 hari</button>
+          <button type="button" data-days="30">30 hari</button>
+        </div>
+        <p class="muted small" id="remindInfo"></p>
       </section>
 
       <!-- Hapus data -->
