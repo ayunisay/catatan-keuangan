@@ -42,7 +42,9 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     sessionStorage.setItem('ck-updated', '1');
     location.reload();
   };
-  const busy = () => [...document.querySelectorAll('dialog')].some((d) => d.open);
+  // layar kunci tidak dihitung: muat ulang saat terkunci aman (tetap terkunci) dan tidak bikin
+  // app reload persis setelah PIN dimasukkan
+  const busy = () => [...document.querySelectorAll('dialog')].some((d) => d.open && d.id !== 'lockScreen');
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!hadController) return; // pertama kali dipasang: tidak perlu muat ulang
     if (!busy()) { reloadNow(); return; }

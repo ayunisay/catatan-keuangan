@@ -286,8 +286,8 @@ $('#lockAlt').addEventListener('click', () => {
   if (!pad) return;
   if (pad.mode === 'unlock') tryBio(true);
 });
-dlg.addEventListener('keydown', (e) => {
-  if (!pad) return;
+document.addEventListener('keydown', (e) => {
+  if (!pad || !dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (/^[0-9]$/.test(e.key)) { press(e.key); e.preventDefault(); }
   else if (e.key === 'Backspace') { backspace(); e.preventDefault(); }
   else if (e.key === 'Enter') { submit(); e.preventDefault(); }

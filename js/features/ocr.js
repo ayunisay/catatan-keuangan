@@ -24,6 +24,7 @@ let workerPromise = null;
 let idleTimer = null;
 let progressCb = null;
 let running = false;
+let formSession = 0; // naik setiap form transaksi ditutup; hasil scan dari sesi lama dibuang
 
 function loadLib() {
   if (window.Tesseract) return Promise.resolve(window.Tesseract);
@@ -122,7 +123,7 @@ function fillForm(r) {
   const amountEl = $('#txAmount');
   if (r.total) {
     const cur = +digits(amountEl.value);
-    if (!cur || cur === r.total || confirm(`Ganti nominal ${money(cur)} dengan hasil scan ${money(r.total)}?`)) {
+    if (!cur || cur === r.total || confirm(`Ganti nominal Rp ${fmt.format(cur)} dengan hasil scan Rp ${fmt.format(r.total)}?`)) {
       amountEl.value = fmt.format(r.total);
       amountEl.dispatchEvent(new Event('input', { bubbles: true }));
       filled.push(`total ${money(r.total)}`);
@@ -154,19 +155,22 @@ async function scan() {
     return;
   }
   running = true;
+  const session = formSession;
   $('#rcRead').disabled = true;
   clearTimeout(idleTimer);
   status('Menyiapkan…', 0);
   progressCb = (m) => {
+    if (session !== formSession) return; // form sudah ditutup: jangan tampilkan progres di form lain
     const text = STAGE[m.status];
     if (text) status(text + (m.status === 'recognizing text' ? ` ${Math.round(m.progress * 100)}%` : ''), m.progress);
   };
   try {
     const [worker, canvas] = await Promise.all([getWorker(), prepare(src)]);
-    status('Membaca struk…', 0);
+    if (session === formSession) status('Membaca struk…', 0);
     const { data } = await worker.recognize(canvas);
     const r = parseReceipt(data.text);
-    const filled = $('#txDialog').open ? fillForm(r) : [];
+    if (session !== formSession || !$('#txDialog').open) return; // form sudah ditutup / ganti transaksi
+    const filled = fillForm(r);
     if (filled.length) {
       status(`✅ Terisi: ${filled.join(' · ')}. Cek lagi sebelum disimpan ya.`, null, 'ok');
       toast('Struk terbaca 🧾 Cek lagi sebelum simpan');
@@ -175,6 +179,7 @@ async function scan() {
     }
   } catch (err) {
     console.error('OCR gagal', err);
+    if (session !== formSession) return;
     status(navigator.onLine
       ? 'Gagal membaca struk. Coba lagi, atau isi manual.'
       : 'Gagal: mesin pembaca belum terunduh. Sambungkan internet sekali untuk scan pertama.', null, 'bad');
@@ -201,4 +206,4 @@ onPhotoPicked(({ auto }) => {
   box.hidden = true;
   if (auto) scan();
 });
-$('#txDialog').addEventListener('close', () => { box.hidden = true; });
+$('#txDialog').addEventListener('close', () => { box.hidden = true; formSession++; });

@@ -22,7 +22,6 @@ import { renderBackupNudge } from './features/backup-reminder.js';
 import './features/tabs.js';
 import './features/transactions/form.js';
 import './features/receipts.js';
-import './features/ocr.js';
 import './features/categories.js';
 import './features/backup.js';
 import './features/reset.js';
@@ -58,6 +57,13 @@ window.addEventListener('storage', (e) => {
 
 // app dibiarkan terbuka lewat tengah malam / ganti bulan
 document.addEventListener('visibilitychange', () => { if (!document.hidden) render(); });
+
+// scan struk dimuat terpisah: kalau gagal dimuat, sisa app tetap bisa dipakai
+import('./features/ocr.js').catch((err) => {
+  console.warn('Scan struk tidak tersedia', err);
+  document.getElementById('rcScanBtn').hidden = true;
+  document.getElementById('rcRead').hidden = true;
+});
 
 save(); // simpan hasil migrasi data lama (mis. transaksi sebelum ada dompet)
 render();
