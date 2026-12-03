@@ -23,6 +23,46 @@ window.addEventListener('appinstalled', () => {
   toast('Aplikasi terpasang');
 });
 
+/* ---------- service worker + update otomatis ---------- */
+// App yang di-install di HP jarang benar-benar ditutup (cuma ke-minimize), jadi versi baru
+// tidak pernah terpakai. Solusinya: cek update setiap kali app kembali dibuka, dan begitu versi
+// baru aktif, muat ulang sendiri (menunggu dulu kalau sedang mengisi form).
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('./sw.js').catch((err) => console.warn('SW gagal', err));
+  const hadController = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('./sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    setInterval(check, 60 * 60 * 1000);
+  }).catch((err) => console.warn('SW gagal', err));
+
+  let reloading = false;
+  const reloadNow = () => {
+    if (reloading) return;
+    reloading = true;
+    sessionStorage.setItem('ck-updated', '1');
+    location.reload();
+  };
+  const busy = () => [...document.querySelectorAll('dialog')].some((d) => d.open);
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadController) return; // pertama kali dipasang: tidak perlu muat ulang
+    if (!busy()) { reloadNow(); return; }
+    // sedang mengisi form / membuka pengaturan: tunggu sampai dialog ditutup atau app disembunyikan
+    document.addEventListener('close', () => { if (!busy()) reloadNow(); }, true);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') reloadNow(); });
+  });
+  if (sessionStorage.getItem('ck-updated')) {
+    sessionStorage.removeItem('ck-updated');
+    setTimeout(() => toast('App diperbarui ke versi terbaru ✨'), 600);
+  }
+}
+
+/** Versi app yang sedang terpasang (dari nama cache service worker), mis. 'v19'. */
+export async function appVersion() {
+  try {
+    const nums = (await caches.keys())
+      .map((k) => /^catatan-keuangan-v([0-9]+)$/.exec(k)).filter(Boolean).map((m) => +m[1]);
+    return nums.length ? 'v' + Math.max(...nums) : '';
+  } catch (_) {
+    return '';
+  }
 }

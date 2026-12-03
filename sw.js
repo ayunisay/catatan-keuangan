@@ -1,6 +1,6 @@
 // Ganti versi ini setiap kali ada file yang diubah, supaya cache lama dibuang.
 // File baru (css/js) WAJIB ditambahkan ke ASSETS di bawah, kalau tidak app gagal jalan offline.
-const CACHE = 'catatan-keuangan-v18';
+const CACHE = 'catatan-keuangan-v19';
 // SDK Firebase (dari CDN, hanya dimuat kalau sinkron dipakai). URL-nya berversi, jadi cukup cache-first.
 const SDK_CACHE = 'firebase-sdk-12.12.0';
 const SDK_PREFIX = 'https://www.gstatic.com/firebasejs/';
@@ -60,7 +60,10 @@ const ASSETS = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+  // cache: 'reload' = ambil langsung dari server, jangan dari cache HTTP browser (bisa basi)
+  e.waitUntil(caches.open(CACHE)
+    .then((c) => c.addAll(ASSETS.map((u) => new Request(u, { cache: 'reload' }))))
+    .then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {

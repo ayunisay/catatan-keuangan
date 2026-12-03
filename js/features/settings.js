@@ -9,6 +9,7 @@
 // HTML halamannya: <section data-page="..."> di dalam #settingsDialog (index.html).
 import { $ } from '../core/dom.js';
 import { state } from '../core/store.js';
+import { appVersion } from './pwa.js';
 
 const dialog = $('#settingsDialog');
 const pages = {}; // id -> { title, summary?: () => string, render?: () => void }
@@ -64,7 +65,9 @@ async function renderStorageInfo() {
       persisted = ' · Penyimpanan permanen aktif';
     }
   } catch (_) { /* abaikan */ }
-  $('#storageInfo').textContent = `${state.tx.length} transaksi · ${nPhotos} foto struk tersimpan di perangkat ini${persisted}`;
+  const version = await appVersion();
+  $('#storageInfo').textContent = `${state.tx.length} transaksi · ${nPhotos} foto struk tersimpan di perangkat ini${persisted}`
+    + (version ? ` · Versi app ${version}` : '');
 }
 
 /* ---------- navigasi ---------- */
