@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Catatan Keuangan</title>
+  <meta name="description" content="Catat pemasukan dan pengeluaran, bisa dipakai offline.">
+  <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#121413" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Keuangan">
+  <!-- urutan penting: tema -> dasar -> fitur (wallets.css setelah settings.css) -->
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/base.css">
+  <link rel="stylesheet" href="css/summary.css">
+  <link rel="stylesheet" href="css/settings.css">
+  <link rel="stylesheet" href="css/wallets.css">
+  <link rel="stylesheet" href="css/transactions.css">
+  <link rel="stylesheet" href="css/stats.css">
+  <link rel="stylesheet" href="css/receipts.css">
+  <link rel="stylesheet" href="css/forecast.css">
+  <link rel="stylesheet" href="css/layout.css"><!-- terakhir: aturan desktop menimpa tampilan HP -->
+  <script>
+    // pasang tema sebelum halaman digambar supaya tidak berkedip
+    try {
+      var t = (JSON.parse(localStorage.getItem('catatan-keuangan:ui')) || {}).theme;
+      if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch (e) {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>Catatan Keuangan</h1>
+    <div class="topbar-actions">
+    <button id="btnAddTop" class="btn primary desktop-only" type="button">+ Tambah transaksi</button>
+    <button id="btnTheme" class="icon-btn" type="button" aria-label="Ganti tema"></button>
+    <button id="btnSettings" class="icon-btn" type="button" aria-label="Pengaturan">
+      <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.4 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
+    </button>
+    </div>
+  </header>
+
+  <!-- Tata letak: HP = 1 kolom; laptop = sidebar + konten; desktop lebar = 3 kolom (lihat css/layout.css) -->
+  <main class="wrap">
+    <aside class="side">
+    <h2 class="side-title desktop-only">Dompet</h2>
+    <div class="wallet-strip" id="walletStrip" aria-label="Pilih dompet"></div>
+
+    <section class="card summary">
+      <div class="saldo">
+        <div class="saldo-head">
+          <span class="label" id="saldoLabel">Saldo total</span>
+          <button id="btnMask" class="icon-btn mask-btn" type="button" aria-pressed="false" aria-label="Sembunyikan nominal"></button>
+        </div>
+        <strong id="saldo">Rp 0</strong>
+      </div>
+      <div class="month-nav">
+        <button id="prevMonth" class="icon-btn" type="button" aria-label="Bulan sebelumnya">‹</button>
+        <button id="monthLabel" class="month-label" type="button" title="Kembali ke bulan ini"></button>
+        <button id="nextMonth" class="icon-btn" type="button" aria-label="Bulan berikutnya">›</button>
+      </div>
+      <div class="month-stats">
+        <div><span class="label">Pemasukan</span><strong id="mIn" class="in">Rp 0</strong></div>
+        <div><span class="label">Pengeluaran</span><strong id="mOut" class="out">Rp 0</strong></div>
+        <div><span class="label">Selisih</span><strong id="mNet">Rp 0</strong></div>
+      </div>
+    </section>
+    </aside>
+
+    <div class="main-col">
+
+    <nav class="tabs" role="tablist">
+      <button type="button" role="tab" data-tab="list" aria-selected="true">Transaksi</button>
+      <button type="button" role="tab" data-tab="stats" aria-selected="false">Statistik</button>
+    </nav>
+
+    <section id="panelList" role="tabpanel">
+      <h2 class="panel-title wide-only">Transaksi</h2>
+      <div class="filters">
+        <div class="seg" id="typeFilter">
+          <button type="button" data-f="all" class="on">Semua</button>
+          <button type="button" data-f="in">Masuk</button>
+          <button type="button" data-f="out">Keluar</button>
+        </div>
+        <input type="search" id="search" placeholder="Cari catatan / kategori" aria-label="Cari transaksi">
+      </div>
+      <div id="catFilter" class="cat-filter" hidden></div>
+      <div id="txList"></div>
+    </section>
+
+    <section id="panelStats" role="tabpanel" hidden>
+      <h2 class="panel-title wide-only">Statistik</h2>
+      <div class="card forecast-card" id="forecastCard">
+        <h2>Perkiraan akhir bulan</h2>
+        <p class="muted small fc-basis" id="fcBasis"></p>
+        <div class="fc-summary" id="fcSummary"></div>
+        <div class="fc-legend" id="fcLegend" aria-hidden="true">
+          <span><i class="sw sw-spent"></i>Sudah keluar</span>
+          <span><i class="sw sw-proj"></i>Perkiraan sisa</span>
+          <span><i class="sw sw-avg"></i>Rata-rata bulanan</span>
+        </div>
+        <div id="fcRows"></div>
+      </div>
+      <div class="tiles">
+        <div class="card tile">
+          <span class="label">Rata-rata keluar / hari</span>
+          <strong id="avgDay">–</strong>
+        </div>
+        <div class="card tile">
+          <span class="label">Pengeluaran terbesar</span>
+          <strong id="maxOut">–</strong>
+          <span class="muted small" id="maxOutNote"></span>
+        </div>
+      </div>
+      <div class="card chart-card">
+        <h2>Pengeluaran per kategori</h2>
+        <div id="chartOut" class="bars"></div>
+      </div>
+      <div class="card chart-card">
+        <h2>Pemasukan per kategori</h2>
+        <div id="chartIn" class="bars"></div>
+      </div>
+    </section>
+    </div>
+  </main>
+
+  <button id="fab" class="fab" type="button" aria-label="Tambah transaksi">+</button>
+
+  <!-- Form tambah / edit transaksi -->
+  <dialog id="txDialog" class="sheet">
+    <form id="txForm" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="txTitle">Tambah transaksi</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button>
+      </div>
+      <div class="seg seg-lg" id="txType">
+        <button type="button" data-type="out">Pengeluaran</button>
+        <button type="button" data-type="in">Pemasukan</button>
+        <button type="button" data-type="transfer">Transfer</button>
+      </div>
+      <label class="amount">
+        <span>Rp</span>
+        <input id="txAmount" inputmode="numeric" autocomplete="off" placeholder="0" aria-label="Nominal">
+      </label>
+      <div class="quick" id="quickAmt">
+        <button type="button" data-add="5000">+5rb</button>
+        <button type="button" data-add="10000">+10rb</button>
+        <button type="button" data-add="20000">+20rb</button>
+        <button type="button" data-add="50000">+50rb</button>
+        <button type="button" data-add="100000">+100rb</button>
+        <button type="button" data-add="0" class="ghost">Reset</button>
+      </div>
+      <div class="row2">
+        <label class="field">
+          <span id="walletLabel">Dompet</span>
+          <select id="txWallet"></select>
+        </label>
+        <label class="field" id="toWalletField" hidden>
+          <span>Ke dompet</span>
+          <select id="txToWallet"></select>
+        </label>
+        <label class="field">
+          <span>Tanggal</span>
+          <input type="date" id="txDate">
+        </label>
+      </div>
+      <div id="catSection">
+        <div class="field-label">Kategori</div>
+        <div class="cat-grid" id="catGrid"></div>
+      </div>
+      <label class="field">
+        <span>Catatan (opsional)</span>
+        <input id="txNote" maxlength="200" placeholder="mis. makan siang di kantor" autocomplete="off">
+      </label>
+      <div class="field-label">Foto struk (opsional)</div>
+      <div class="receipt">
+        <div class="receipt-actions" id="rcActions">
+          <button type="button" class="btn" id="rcCameraBtn">📷 Kamera</button>
+          <button type="button" class="btn" id="rcGalleryBtn">🖼️ Galeri</button>
+        </div>
+        <div class="receipt-preview" id="rcPreview" hidden>
+          <button type="button" class="thumb" id="rcThumb" aria-label="Lihat foto struk ukuran penuh"><img id="rcImg" alt="Foto struk"></button>
+          <div class="receipt-side">
+            <span class="muted small" id="rcInfo"></span>
+            <div class="receipt-btns">
+              <button type="button" class="btn" id="rcReplace">Ganti</button>
+              <button type="button" class="btn danger" id="rcRemove">Hapus foto</button>
+            </div>
+          </div>
+        </div>
+        <input type="file" accept="image/*" capture="environment" id="rcCamera" hidden>
+        <input type="file" accept="image/*" id="rcGallery" hidden>
+      </div>
+      <div class="sheet-actions">
+        <button type="button" id="txDelete" class="btn danger" hidden>Hapus</button>
+        <button type="submit" class="btn primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Pengaturan: menu + satu halaman per bagian (lihat js/features/settings.js) -->
+  <dialog id="settingsDialog" class="sheet">
+    <div class="sheet-body">
+      <div class="sheet-head">
+        <div class="head-left">
+          <button type="button" class="icon-btn" id="settingsBack" aria-label="Kembali ke menu Pengaturan" hidden>‹</button>
+          <h2 id="settingsTitle">Pengaturan</h2>
+        </div>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button>
+      </div>
+
+      <!-- Menu utama -->
+      <section class="settings-page" data-page="menu">
+        <div id="installGroup" class="group" hidden>
+          <button id="btnInstall" type="button" class="btn primary block">Install ke perangkat</button>
+        </div>
+        <nav class="menu" aria-label="Menu pengaturan">
+          <button type="button" class="menu-row" data-open="theme">
+            <span class="mi" aria-hidden="true">🎨</span>
+            <span class="mt"><b>Tampilan</b><small data-summary="theme"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="menu-row" data-open="wallets">
+            <span class="mi" aria-hidden="true">👛</span>
+            <span class="mt"><b>Dompet</b><small data-summary="wallets"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="menu-row" data-open="categories">
+            <span class="mi" aria-hidden="true">🏷️</span>
+            <span class="mt"><b>Kategori</b><small data-summary="categories"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="menu-row" data-open="backup">
+            <span class="mi" aria-hidden="true">💾</span>
+            <span class="mt"><b>Backup &amp; restore</b><small data-summary="backup"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+          <button type="button" class="menu-row danger" data-open="reset">
+            <span class="mi" aria-hidden="true">🗑️</span>
+            <span class="mt"><b>Hapus data</b><small data-summary="reset"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
+        </nav>
+        <p class="muted small" id="storageInfo"></p>
+      </section>
+
+      <!-- Tampilan -->
+      <section class="settings-page" data-page="theme" hidden>
+        <div class="seg seg-lg" id="themeSeg">
+          <button type="button" data-theme="auto">Otomatis</button>
+          <button type="button" data-theme="light">Terang</button>
+          <button type="button" data-theme="dark">Gelap</button>
+        </div>
+        <p class="muted small">Otomatis = ikut setelan HP / laptop.</p>
+        <h3>Privasi</h3>
+        <label class="check"><input type="checkbox" id="maskToggle"> Sembunyikan nominal (Rp •••••)</label>
+        <p class="muted small">Bisa juga lewat tombol 👁 di sebelah saldo. Pilihan ini diingat saat app dibuka lagi.</p>
+      </section>
+
+      <!-- Dompet -->
+      <section class="settings-page" data-page="wallets" hidden>
+        <p class="muted small">Ketuk dompet untuk ganti nama, ikon, atau saldo awal.</p>
+        <ul id="walletManage" class="cat-manage wallet-manage"></ul>
+        <button id="btnAddWallet" type="button" class="btn block">+ Tambah dompet</button>
+      </section>
+
+      <!-- Kategori -->
+      <section class="settings-page" data-page="categories" hidden>
+        <div class="seg" id="catTypeSeg">
+          <button type="button" data-type="out" class="on">Pengeluaran</button>
+          <button type="button" data-type="in">Pemasukan</button>
+        </div>
+        <ul id="catManage" class="cat-manage"></ul>
+        <form id="catAddForm" class="cat-add">
+          <input id="catIcon" maxlength="8" placeholder="🙂" aria-label="Ikon (emoji), pilih di bawah atau ketik sendiri">
+          <input id="catName" maxlength="30" placeholder="Nama kategori baru" aria-label="Nama kategori">
+          <button type="submit" class="btn primary">Tambah</button>
+        </form>
+        <p class="muted small cat-pick-hint">Pilih ikon (atau ketik emoji sendiri di kotak kiri):</p>
+        <div class="icon-picks cat-picks" id="catPicks" role="group" aria-label="Pilihan ikon kategori"></div>
+      </section>
+
+      <!-- Backup & restore -->
+      <section class="settings-page" data-page="backup" hidden>
+        <p class="muted small" id="backupInfo"></p>
+        <label class="check"><input type="checkbox" id="exportPhotos" checked> Sertakan foto struk di backup JSON</label>
+        <div class="btn-col">
+          <button id="btnExportJson" type="button" class="btn">Export backup (JSON)</button>
+          <button id="btnExportCsv" type="button" class="btn">Export ke Excel (CSV)</button>
+          <button id="btnImport" type="button" class="btn">Import backup (JSON)</button>
+          <input type="file" id="importFile" accept="application/json,.json" hidden>
+        </div>
+        <p class="muted small">Data cuma disimpan di perangkat ini (di browser). Rutin export backup, apalagi sebelum clear data browser atau ganti HP.</p>
+      </section>
+
+      <!-- Hapus data -->
+      <section class="settings-page" data-page="reset" hidden>
+        <p id="resetInfo"></p>
+        <p class="muted small">Tidak bisa dibatalkan. Export backup dulu kalau datanya masih dibutuhkan.</p>
+        <div class="btn-col">
+          <button id="btnGoBackup" type="button" class="btn">💾 Export backup dulu</button>
+          <button id="btnWipe" type="button" class="btn danger">Hapus semua data</button>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- Tambah / edit dompet -->
+  <dialog id="walletDialog" class="sheet">
+    <form id="walletForm" class="sheet-body" novalidate>
+      <div class="sheet-head">
+        <h2 id="walletTitle">Tambah dompet</h2>
+        <button type="button" class="icon-btn" data-close aria-label="Tutup">✕</button>
+      </div>
+      <div class="wallet-name-row">
+        <label class="field icon-field">
+          <span>Ikon</span>
+          <input id="wIcon" maxlength="8" placeholder="💵">
+        </label>
+        <label class="field">
+          <span>Nama dompet</span>
+          <input id="wName" maxlength="30" placeholder="mis. BCA, GoPay, Celengan" autocomplete="off">
+        </label>
+      </div>
+      <div class="icon-picks" id="iconPicks" role="group" aria-label="Pilihan ikon dompet"></div>
+      <label class="field">
+        <span>Saldo awal</span>
+        <input id="wInitial" inputmode="numeric" placeholder="0" autocomplete="off">
+      </label>
+      <p class="muted small">Saldo awal = uang yang sudah ada di dompet ini sebelum mulai dicatat. Tidak dihitung sebagai pemasukan.</p>
+      <div class="sheet-actions">
+        <button type="button" id="wDelete" class="btn danger" hidden>Hapus</button>
+        <button type="submit" class="btn primary">Simpan</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Lihat foto struk -->
+  <dialog id="photoDialog" class="photo-view" aria-label="Foto struk">
+    <button type="button" class="icon-btn photo-close" data-close aria-label="Tutup">✕</button>
+    <img id="photoFull" alt="Foto struk">
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <div id="tip" class="viz-tip" role="tooltip" hidden></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

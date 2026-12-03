@@ -1,0 +1,17 @@
+/* Kartu ringkasan: saldo, navigasi bulan, pemasukan/pengeluaran bulan ini. */
+.summary { padding: 18px 18px 14px; }
+.saldo strong { display: block; font-size: 30px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
+.saldo strong.neg { color: var(--out); }
+.month-nav {
+  display: flex; align-items: center; justify-content: space-between;
+  margin: 12px -6px 6px; padding-top: 10px; border-top: 1px solid var(--line);
+}
+.month-label { border: 0; background: none; font-weight: 600; padding: 6px 10px; border-radius: 10px; }
+.month-label:hover { background: var(--hover); }
+.month-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.month-stats strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; word-break: break-word; }
+
+/* tombol 👁 sembunyikan nominal */
+.saldo-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.mask-btn { width: 34px; height: 34px; margin: -8px -8px -8px 0; color: var(--text-2); }
+.mask-btn[aria-pressed="true"] { color: var(--accent); }

@@ -1,0 +1,93 @@
+/* Tata letak responsif.
+   - HP (< 960px)          : 1 kolom (gaya bawaan di file CSS lain), tombol + melayang
+   - Laptop (>= 960px)     : sidebar (dompet + ringkasan) | konten (tab Transaksi/Statistik)
+   - Desktop (>= 1320px)   : sidebar | transaksi | statistik, tanpa tab
+   File ini dimuat paling akhir supaya menimpa gaya HP. */
+
+.panel-title { font-size: 15px; margin: 0 0 10px; }
+
+@media (max-width: 959.98px) {
+  .desktop-only { display: none !important; }
+}
+@media (max-width: 1319.98px) {
+  .wide-only { display: none !important; }
+}
+
+/* ================= Laptop: 2 kolom ================= */
+@media (min-width: 960px) {
+  body { padding-bottom: 32px; }
+
+  .topbar, .wrap { max-width: 1200px; }
+  .topbar { padding: 14px 24px; }
+  .topbar h1 { font-size: 20px; }
+  .topbar-actions { align-items: center; gap: 6px; }
+  .topbar-actions .btn { min-height: 40px; margin-right: 6px; }
+
+  .fab { display: none; }          /* diganti tombol "+ Tambah transaksi" di header */
+  .toast { bottom: 24px; }
+
+  .wrap {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    gap: 24px;
+    align-items: start;
+    padding: 0 24px;
+  }
+
+  /* sidebar ikut menempel saat daftar transaksi di-scroll */
+  .side {
+    position: sticky; top: 72px;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    padding: 2px 2px 8px;
+    scrollbar-width: thin;
+  }
+  .side-title {
+    font-size: 12px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase;
+    color: var(--text-2); margin: 0 0 8px;
+  }
+
+  /* dompet: dari strip geser horizontal jadi daftar vertikal */
+  .wallet-strip {
+    flex-direction: column; gap: 6px;
+    overflow: visible; margin: 0 0 16px; padding: 0;
+    scroll-snap-type: none;
+  }
+  .wcard {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    min-width: 0; max-width: none; padding: 10px 12px;
+  }
+  .wcard .wn { font-size: 14px; color: var(--text); }
+  .wcard.add { padding: 10px; }
+
+  /* ringkasan di sidebar sempit: angka per baris, bukan 3 kolom */
+  .month-stats { grid-template-columns: 1fr; gap: 6px; }
+  .month-stats > div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .month-stats .label { font-size: 13px; }
+
+  .main-col { min-width: 0; }
+  .tabs { margin-top: 0; }
+
+  .tx-item { padding: 10px 12px; }
+}
+
+/* ================= Desktop lebar: 3 kolom ================= */
+@media (min-width: 1320px) {
+  .topbar, .wrap { max-width: 1440px; }
+  .wrap { grid-template-columns: 300px minmax(0, 1fr) 400px; }
+
+  /* tab tidak perlu: transaksi & statistik tampil berdampingan */
+  .main-col { display: contents; }
+  .tabs { display: none; }
+  #panelList[hidden], #panelStats[hidden] { display: block !important; }
+
+  #panelStats {
+    position: sticky; top: 72px;
+    max-height: calc(100dvh - 88px);
+    overflow-y: auto;
+    padding: 0 2px 8px;
+    scrollbar-width: thin;
+  }
+  #panelStats .chart-card:first-of-type { margin-top: 12px; }
+  .day:first-child { margin-top: 8px; }
+}

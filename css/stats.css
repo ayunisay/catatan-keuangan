@@ -1,0 +1,36 @@
+/* Statistik: kotak angka, grafik batang per kategori, tooltip. */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.tile { padding: 14px; }
+.tile strong { display: block; font-size: 18px; font-variant-numeric: tabular-nums; margin-top: 2px; }
+.chart-card { margin-top: 12px; padding: 16px 14px 10px; }
+.chart-card h2 { font-size: 15px; margin: 0 4px 8px; }
+.chart-total { font-size: 13px; color: var(--text-2); margin: 6px 4px 4px; }
+
+.bar-row {
+  display: grid; grid-template-columns: minmax(0, 38%) 1fr; align-items: center; gap: 10px;
+  width: 100%; padding: 6px 4px; border: 0; background: none; text-align: left; border-radius: 8px;
+}
+.bar-row:hover, .bar-row:focus-visible { background: var(--hover); }
+.bar-label { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bar-track {
+  display: flex; align-items: center; gap: 6px; min-width: 0; height: 26px;
+  border-left: 1px solid var(--grid);
+}
+.bar {
+  flex: none; display: block; height: 14px;
+  width: max(2px, calc((100% - 108px) * var(--p)));
+  background: var(--series-1);
+  border-radius: 0 4px 4px 0; /* datar di baseline, bulat di ujung data */
+}
+.bar-val { font-size: 12px; color: var(--text-2); white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+.viz-tip {
+  position: fixed; z-index: 50; pointer-events: none;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / .15);
+  padding: 8px 10px; font-size: 13px; max-width: 240px;
+}
+.viz-tip b { display: block; margin-bottom: 2px; }
+.viz-tip .row { display: flex; justify-content: space-between; gap: 16px; color: var(--text-2); }
+.viz-tip .row span:last-child { color: var(--text); font-variant-numeric: tabular-nums; }

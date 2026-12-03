@@ -1,0 +1,23 @@
+/* Foto struk: tombol ambil foto, pratinjau di form, tampilan layar penuh. */
+.receipt { margin-bottom: 6px; }
+.receipt-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.receipt-preview { display: flex; gap: 12px; align-items: center; }
+.thumb {
+  flex: none; width: 84px; height: 112px; padding: 0; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2);
+}
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.receipt-side { flex: 1; min-width: 0; display: grid; gap: 8px; }
+.receipt-btns { display: flex; gap: 8px; flex-wrap: wrap; }
+
+dialog.photo-view {
+  border: 0; padding: 0; background: #000;
+  max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh;
+}
+dialog.photo-view::backdrop { background: rgb(0 0 0 / .9); }
+dialog.photo-view img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.photo-close {
+  position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px;
+  background: rgb(0 0 0 / .5); color: #fff; z-index: 1;
+}
+.photo-close:hover { background: rgb(0 0 0 / .7); }

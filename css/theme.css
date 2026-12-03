@@ -1,0 +1,63 @@
+/* Warna tema terang & gelap.
+   Gelap: ikut sistem (data-theme tidak diset), atau dipaksa lewat data-theme="dark".
+   data-theme="light" menang atas setelan sistem. */
+:root {
+  color-scheme: light;
+  --bg: #f3f5f4;
+  --surface: #ffffff;
+  --surface-2: #eef1f0;
+  --hover: #f0f3f2;
+  --line: #e3e7e5;
+  --text: #191919;
+  --text-2: #666666;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+  --in: #0a7a32;
+  --out: #c0392b;
+  --danger: #c0392b;
+  /* chart */
+  --series-1: #257de0;
+  --grid: #e3e7e5;
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 16px rgb(0 0 0 / .05);
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --bg: #0e100f;
+    --surface: #191b1a;
+    --surface-2: #232625;
+    --hover: #222524;
+    --line: #2c302e;
+    --text: #efefef;
+    --text-2: #9c9c9c;
+    --accent: #2dd4bf;
+    --accent-ink: #062a26;
+    --in: #4ade80;
+    --out: #f87171;
+    --danger: #f87171;
+    --series-1: #338ced;
+    --grid: #2c302e;
+    --shadow: none;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e100f;
+  --surface: #191b1a;
+  --surface-2: #232625;
+  --hover: #222524;
+  --line: #2c302e;
+  --text: #efefef;
+  --text-2: #9c9c9c;
+  --accent: #2dd4bf;
+  --accent-ink: #062a26;
+  --in: #4ade80;
+  --out: #f87171;
+  --danger: #f87171;
+  --series-1: #338ced;
+  --grid: #2c302e;
+  --shadow: none;
+}
+
+#themeSeg { margin-bottom: 4px; }

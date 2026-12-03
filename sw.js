@@ -1,0 +1,83 @@
+// Ganti versi ini setiap kali ada file yang diubah, supaya cache lama dibuang.
+// File baru (css/js) WAJIB ditambahkan ke ASSETS di bawah, kalau tidak app gagal jalan offline.
+const CACHE = 'catatan-keuangan-v14';
+const ASSETS = [
+  './',
+  './index.html',
+  './manifest.webmanifest',
+  // css
+  './css/theme.css',
+  './css/base.css',
+  './css/summary.css',
+  './css/settings.css',
+  './css/wallets.css',
+  './css/transactions.css',
+  './css/stats.css',
+  './css/receipts.css',
+  './css/forecast.css',
+  './css/layout.css',
+  // js: fondasi
+  './js/main.js',
+  './js/core/format.js',
+  './js/core/dom.js',
+  './js/core/toast.js',
+  './js/core/render.js',
+  './js/core/tooltip.js',
+  './js/core/dialogs.js',
+  './js/core/store.js',
+  './js/core/ui-state.js',
+  './js/core/photo-store.js',
+  './js/core/layout.js',
+  // js: fitur
+  './js/features/wallets.js',
+  './js/features/summary.js',
+  './js/features/tabs.js',
+  './js/features/transactions/list.js',
+  './js/features/transactions/form.js',
+  './js/features/receipts.js',
+  './js/features/stats.js',
+  './js/features/forecast.js',
+  './js/features/settings.js',
+  './js/features/reset.js',
+  './js/features/categories.js',
+  './js/features/backup.js',
+  './js/features/theme.js',
+  './js/features/privacy.js',
+  './js/features/pwa.js',
+  // ikon
+  './icons/icon.svg',
+  './icons/icon-192.png',
+  './icons/icon-512.png',
+  './icons/maskable-512.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ASSETS)).then(() => self.skipWaiting()));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
+  );
+});
+
+// Stale-while-revalidate: tampilkan dari cache (cepat & offline), update di belakang layar.
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
+  e.respondWith((async () => {
+    const cache = await caches.open(CACHE);
+    const key = req.mode === 'navigate' ? './index.html' : req;
+    const cached = await cache.match(key, { ignoreSearch: req.mode === 'navigate' });
+    const network = fetch(req)
+      .then((res) => {
+        if (res && res.ok && res.type === 'basic') cache.put(key, res.clone());
+        return res;
+      })
+      .catch(() => null);
+    if (cached) { e.waitUntil(network); return cached; }
+    return (await network) || new Response('Offline', { status: 503, statusText: 'Offline' });
+  })());
+});

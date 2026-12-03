@@ -1,0 +1,60 @@
+/* Perkiraan akhir bulan per dompet (tab Statistik). */
+.forecast-card { padding: 16px 14px 10px; }
+.forecast-card h2 { font-size: 15px; margin: 0 4px 2px; }
+.fc-basis { margin: 0 4px 12px; }
+.fc-note { margin: 4px; }
+
+.fc-summary {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px;
+  margin: 0 0 14px;
+}
+.fc-tile { background: var(--surface-2); border-radius: 12px; padding: 8px 10px; min-width: 0; }
+.fc-tile strong { display: block; font-size: 15px; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* legenda: isi padat = sudah keluar, isi pudar = perkiraan sisa, garis = rata-rata */
+.fc-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--text-2); margin: 0 4px 6px; }
+.fc-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.sw { display: inline-block; width: 14px; height: 8px; border-radius: 2px; }
+.sw-spent { background: var(--series-1); }
+.sw-proj { background: color-mix(in srgb, var(--series-1) 35%, transparent); }
+.sw-avg { width: 2px; height: 12px; border-radius: 1px; background: var(--text); }
+
+.fc-row {
+  display: block; width: 100%; text-align: left;
+  border: 0; background: none; border-radius: 10px;
+  padding: 8px 4px;
+}
+button.fc-row:hover, button.fc-row:focus-visible { background: var(--hover); }
+.fc-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+.fc-name { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fc-val { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.fc-track { position: relative; height: 12px; margin: 6px 0 5px; border-left: 1px solid var(--grid); }
+.fc-track > span { position: absolute; top: 0; left: 0; height: 100%; }
+.fc-proj, .fc-spent {
+  width: calc(var(--p) * 100%);
+  border-radius: 0 4px 4px 0; /* datar di baseline, bulat di ujung data */
+}
+.fc-proj { background: color-mix(in srgb, var(--series-1) 35%, transparent); }
+.fc-spent {
+  min-width: 2px;
+  background: var(--series-1);
+  box-shadow: 2px 0 0 var(--surface); /* celah 2px antara "sudah" dan "perkiraan" */
+}
+.fc-avg {
+  left: calc(var(--p) * 100%) !important;
+  top: -3px !important; height: calc(100% + 6px) !important;
+  width: 2px; margin-left: -1px; border-radius: 1px;
+  background: var(--text);
+}
+
+.fc-sub {
+  display: flex; justify-content: space-between; gap: 4px 12px; flex-wrap: wrap;
+  font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums;
+}
+.fc-sub .in { color: var(--in); }
+.fc-sub .out { color: var(--out); }
+
+.link-btn { border: 0; background: none; padding: 0; color: var(--accent); font-weight: 600; text-decoration: underline; }
+
+#panelStats .tiles { margin-top: 12px; }
