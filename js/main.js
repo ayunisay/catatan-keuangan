@@ -27,6 +27,7 @@ import './features/reset.js';
 import './features/theme.js';
 import './features/privacy.js';
 import './features/sync/page.js';
+import './features/splash.js';
 import './features/pwa.js';
 
 function render() {

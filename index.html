@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/receipts.css">
   <link rel="stylesheet" href="css/forecast.css">
   <link rel="stylesheet" href="css/sync.css">
+  <link rel="stylesheet" href="css/splash.css">
   <link rel="stylesheet" href="css/layout.css"><!-- terakhir: aturan desktop menimpa tampilan HP -->
   <script>
     // pasang tema sebelum halaman digambar supaya tidak berkedip
@@ -30,9 +31,73 @@
       var t = (JSON.parse(localStorage.getItem('catatan-keuangan:ui')) || {}).theme;
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     } catch (e) {}
+    // animasi pembuka: hanya saat app baru dibuka (bukan muat ulang karena update), dan tidak
+    // kalau pengguna memilih "kurangi animasi"
+    try {
+      if (sessionStorage.getItem('ck-splashed') || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        document.documentElement.classList.add('no-splash');
+      }
+    } catch (e) {}
   </script>
 </head>
 <body>
+  <!-- Animasi pembuka (lihat css/splash.css & js/features/splash.js). Ketuk untuk lewati. -->
+  <div id="splash" class="splash" aria-hidden="true">
+    <div class="splash-stage">
+      <svg class="splash-ham" viewBox="0 0 512 512" width="220" height="220">
+        <g class="sp-pop">
+          <g class="sp-ears">
+            <ellipse cx="160" cy="138" rx="46" ry="44" fill="#c97a36"/>
+            <ellipse cx="160" cy="142" rx="27" ry="25" fill="#f2a3a0"/>
+            <ellipse cx="352" cy="138" rx="46" ry="44" fill="#c97a36"/>
+            <ellipse cx="352" cy="142" rx="27" ry="25" fill="#f2a3a0"/>
+          </g>
+          <path d="M256 112 C368 112 418 200 414 296 C410 392 346 444 256 444 C166 444 102 392 98 296 C94 200 144 112 256 112 Z" fill="#e39a52"/>
+          <path d="M256 186 C326 186 368 236 366 300 C364 382 318 432 256 432 C194 432 148 382 146 300 C144 236 186 186 256 186 Z" fill="#fde9cf"/>
+          <g class="sp-cheek sp-cheek-l">
+            <ellipse cx="164" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+            <ellipse cx="166" cy="272" rx="22" ry="13" fill="#f5a9a6" opacity=".85"/>
+          </g>
+          <g class="sp-cheek sp-cheek-r">
+            <ellipse cx="348" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+            <ellipse cx="346" cy="272" rx="22" ry="13" fill="#f5a9a6" opacity=".85"/>
+          </g>
+          <path d="M256 120 C248 140 248 160 256 176 C264 160 264 140 256 120 Z" fill="#c97a36" opacity=".55"/>
+          <g class="sp-eye">
+            <circle cx="206" cy="226" r="19" fill="#2a1d14"/><circle cx="212" cy="219" r="7" fill="#fff"/>
+          </g>
+          <g class="sp-eye">
+            <circle cx="306" cy="226" r="19" fill="#2a1d14"/><circle cx="312" cy="219" r="7" fill="#fff"/>
+          </g>
+          <path d="M244 252 Q256 244 268 252 Q264 264 256 266 Q248 264 244 252 Z" fill="#e2707a"/>
+          <path d="M256 266 V276 M256 276 Q245 287 234 280 M256 276 Q267 287 278 280" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>
+          <g class="sp-note">
+            <g transform="rotate(-7 256 352)">
+              <rect x="150" y="306" width="212" height="96" rx="12" fill="#2fae66" stroke="#167a42" stroke-width="7"/>
+              <rect x="166" y="321" width="180" height="66" rx="7" fill="none" stroke="#c9f3d8" stroke-width="4" stroke-dasharray="10 7"/>
+              <circle cx="256" cy="354" r="24" fill="#c9f3d8"/>
+              <text x="256" y="363" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="25" text-anchor="middle" fill="#167a42">Rp</text>
+            </g>
+            <ellipse cx="174" cy="348" rx="30" ry="25" fill="#e39a52"/>
+            <ellipse cx="338" cy="334" rx="30" ry="25" fill="#e39a52"/>
+          </g>
+          <ellipse cx="200" cy="440" rx="34" ry="16" fill="#f2a3a0"/>
+          <ellipse cx="312" cy="440" rx="34" ry="16" fill="#f2a3a0"/>
+        </g>
+        <g class="sp-coin">
+          <circle cx="388" cy="410" r="38" fill="#f7c948" stroke="#c48a12" stroke-width="7"/>
+          <circle cx="388" cy="410" r="25" fill="none" stroke="#c48a12" stroke-width="4" opacity=".6"/>
+          <text x="388" y="419" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" text-anchor="middle" fill="#9a6a08">Rp</text>
+        </g>
+        <g class="sp-sparkle">
+          <path d="M440 330 l6 16 16 6 -16 6 -6 16 -6 -16 -16 -6 16 -6z" fill="#fff6c2"/>
+          <path d="M70 200 l4 11 11 4 -11 4 -4 11 -4 -11 -11 -4 11 -4z" fill="#fff6c2"/>
+        </g>
+      </svg>
+      <div class="splash-shadow"></div>
+      <div class="splash-title"><span style="--i:0">H</span><span style="--i:1">a</span><span style="--i:2">m</span><span style="--i:3">c</span><span style="--i:4">o</span><span style="--i:5">u</span><span style="--i:6">n</span><span style="--i:7">t</span><span style="--i:8">i</span><span style="--i:9">n</span><span style="--i:10">g</span></div>
+    </div>
+  </div>
   <header class="topbar">
     <h1><img class="brand-icon" src="icons/icon.svg" alt="" width="28" height="28">Hamcounting</h1>
     <div class="topbar-actions">
