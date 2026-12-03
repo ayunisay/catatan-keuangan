@@ -48,7 +48,7 @@ $('#btnExportJson').addEventListener('click', async (e) => {
       btn.textContent = 'Export backup (JSON)';
     }
   }
-  download(`catatan-keuangan-${todayStr()}.json`, JSON.stringify(payload), 'application/json');
+  download(`hamcounting-backup-${todayStr()}.json`, JSON.stringify(payload), 'application/json');
   state.lastBackup = Date.now();
   save();
   render();
@@ -71,7 +71,7 @@ $('#btnExportCsv').addEventListener('click', () => {
     ]));
   // pemisah titik koma supaya langsung rapi di Excel berbahasa Indonesia; BOM supaya UTF-8 terbaca
   const csv = '﻿' + rows.map((r) => r.map((v) => (typeof v === 'number' ? v : cell(v))).join(';')).join('\r\n');
-  download(`catatan-keuangan-${todayStr()}.csv`, csv, 'text/csv;charset=utf-8');
+  download(`hamcounting-${todayStr()}.csv`, csv, 'text/csv;charset=utf-8');
 });
 
 /* ---------- import JSON ---------- */

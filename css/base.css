@@ -22,7 +22,8 @@ button { cursor: pointer; }
   background: var(--bg);
   max-width: 600px; margin: 0 auto;
 }
-.topbar h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; }
+.topbar h1 { font-size: 18px; margin: 0; letter-spacing: -.01em; display: flex; align-items: center; gap: 8px; }
+.brand-icon { width: 28px; height: 28px; border-radius: 7px; flex: none; }
 .topbar-actions { display: flex; gap: 2px; }
 .wrap { max-width: 600px; margin: 0 auto; padding: 0 16px; }
 

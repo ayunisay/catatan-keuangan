@@ -1,1 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect width="100" height="100" rx="22" fill="#0f766e"/><g fill="#fff"><rect x="24" y="54" width="12" height="20" rx="3"/><rect x="44" y="42" width="12" height="32" rx="3"/><rect x="64" y="28" width="12" height="46" rx="3"/></g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" rx="116" fill="#0f766e"/>
+  <circle cx="256" cy="262" r="196" fill="#13887a"/>
+  <g transform="translate(0.0 0.0) scale(1)">
+    <!-- telinga -->
+    <ellipse cx="160" cy="138" rx="46" ry="44" fill="#c97a36"/>
+    <ellipse cx="160" cy="142" rx="27" ry="25" fill="#f2a3a0"/>
+    <ellipse cx="352" cy="138" rx="46" ry="44" fill="#c97a36"/>
+    <ellipse cx="352" cy="142" rx="27" ry="25" fill="#f2a3a0"/>
+    <!-- badan -->
+    <path d="M256 112 C368 112 418 200 414 296 C410 392 346 444 256 444 C166 444 102 392 98 296 C94 200 144 112 256 112 Z" fill="#e39a52"/>
+    <!-- muka & perut krem -->
+    <path d="M256 186 C326 186 368 236 366 300 C364 382 318 432 256 432 C194 432 148 382 146 300 C144 236 186 186 256 186 Z" fill="#fde9cf"/>
+    <!-- pipi gembul -->
+    <ellipse cx="164" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+    <ellipse cx="348" cy="262" rx="50" ry="42" fill="#fde9cf"/>
+    <ellipse cx="166" cy="272" rx="22" ry="13" fill="#f5a9a6" opacity=".85"/>
+    <ellipse cx="346" cy="272" rx="22" ry="13" fill="#f5a9a6" opacity=".85"/>
+    <!-- garis kepala -->
+    <path d="M256 120 C248 140 248 160 256 176 C264 160 264 140 256 120 Z" fill="#c97a36" opacity=".55"/>
+    <!-- mata -->
+    <circle cx="206" cy="226" r="19" fill="#2a1d14"/>
+    <circle cx="212" cy="219" r="7" fill="#fff"/>
+    <circle cx="200" cy="233" r="3" fill="#fff" opacity=".8"/>
+    <circle cx="306" cy="226" r="19" fill="#2a1d14"/>
+    <circle cx="312" cy="219" r="7" fill="#fff"/>
+    <circle cx="300" cy="233" r="3" fill="#fff" opacity=".8"/>
+    <!-- hidung & mulut -->
+    <path d="M244 252 Q256 244 268 252 Q264 264 256 266 Q248 264 244 252 Z" fill="#e2707a"/>
+    <path d="M256 266 V276 M256 276 Q245 287 234 280 M256 276 Q267 287 278 280" stroke="#2a1d14" stroke-width="5" fill="none" stroke-linecap="round"/>
+    <!-- uang kertas -->
+    <g transform="rotate(-7 256 352)">
+      <rect x="150" y="306" width="212" height="96" rx="12" fill="#2fae66" stroke="#167a42" stroke-width="7"/>
+      <rect x="166" y="321" width="180" height="66" rx="7" fill="none" stroke="#c9f3d8" stroke-width="4" stroke-dasharray="10 7"/>
+      <circle cx="256" cy="354" r="24" fill="#c9f3d8"/>
+      <text x="256" y="363" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="25" text-anchor="middle" fill="#167a42">Rp</text>
+    </g>
+    <!-- tangan memegang uang -->
+    <ellipse cx="174" cy="348" rx="30" ry="25" fill="#e39a52"/>
+    <path d="M160 336 v18 M174 333 v20 M188 336 v18" stroke="#c97a36" stroke-width="4" stroke-linecap="round"/>
+    <ellipse cx="338" cy="334" rx="30" ry="25" fill="#e39a52"/>
+    <path d="M324 322 v18 M338 319 v20 M352 322 v18" stroke="#c97a36" stroke-width="4" stroke-linecap="round"/>
+    <!-- kaki -->
+    <ellipse cx="200" cy="440" rx="34" ry="16" fill="#f2a3a0"/>
+    <ellipse cx="312" cy="440" rx="34" ry="16" fill="#f2a3a0"/>
+    <!-- koin -->
+    <circle cx="378" cy="418" r="38" fill="#f7c948" stroke="#c48a12" stroke-width="7"/>
+    <circle cx="378" cy="418" r="25" fill="none" stroke="#c48a12" stroke-width="4" opacity=".6"/>
+    <text x="378" y="427" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="24" text-anchor="middle" fill="#9a6a08">Rp</text>
+  </g>
+</svg>

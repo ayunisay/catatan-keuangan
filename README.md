@@ -1,4 +1,4 @@
-# Catatan Keuangan
+# Hamcounting 🐹
 
 Pencatat pemasukan & pengeluaran pribadi: PWA offline (HTML/CSS/JS tanpa build step).
 

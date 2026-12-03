@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Catatan Keuangan</title>
+  <title>Hamcounting</title>
   <meta name="description" content="Catat pemasukan dan pengeluaran, bisa dipakai offline.">
   <meta name="theme-color" content="#0f766e" media="(prefers-color-scheme: light)">
   <meta name="theme-color" content="#121413" media="(prefers-color-scheme: dark)">
@@ -11,7 +11,7 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="Keuangan">
+  <meta name="apple-mobile-web-app-title" content="Hamcounting">
   <!-- urutan penting: tema -> dasar -> fitur (wallets.css setelah settings.css) -->
   <link rel="stylesheet" href="css/theme.css">
   <link rel="stylesheet" href="css/base.css">
@@ -34,7 +34,7 @@
 </head>
 <body>
   <header class="topbar">
-    <h1>Catatan Keuangan</h1>
+    <h1><img class="brand-icon" src="icons/icon.svg" alt="" width="28" height="28">Hamcounting</h1>
     <div class="topbar-actions">
     <button id="btnAddTop" class="btn primary desktop-only" type="button">+ Tambah transaksi</button>
     <button id="btnSync" class="icon-btn sync-btn" type="button" aria-label="Sinkron" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.2 4.5 4.5 0 0 0 7 18z"/></svg><span class="sync-dot" aria-hidden="true"></span></button>
