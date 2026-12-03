@@ -3,7 +3,11 @@
 const el = document.getElementById('splash');
 if (el) {
   try { sessionStorage.setItem('ck-splashed', '1'); } catch (_) { /* abaikan */ }
-  const done = () => el.remove();
+  const done = () => {
+    if (!el.isConnected) return;
+    el.remove();
+    document.dispatchEvent(new Event('splash-done'));
+  };
   if (document.documentElement.classList.contains('no-splash')) {
     done();
   } else {

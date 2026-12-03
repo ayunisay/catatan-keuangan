@@ -23,6 +23,7 @@
   <link rel="stylesheet" href="css/receipts.css">
   <link rel="stylesheet" href="css/forecast.css">
   <link rel="stylesheet" href="css/sync.css">
+  <link rel="stylesheet" href="css/lock.css">
   <link rel="stylesheet" href="css/splash.css">
   <link rel="stylesheet" href="css/layout.css"><!-- terakhir: aturan desktop menimpa tampilan HP -->
   <script>
@@ -30,6 +31,17 @@
     try {
       var t = (JSON.parse(localStorage.getItem('catatan-keuangan:ui')) || {}).theme;
       if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    } catch (e) {}
+    // kunci aplikasi: sembunyikan isi sebelum digambar kalau PIN aktif & belum dibuka di sesi ini
+    // (lihat js/features/lock.js). Muat ulang saat app sedang dipakai (mis. update) diberi jeda 15 detik.
+    try {
+      var L = JSON.parse(localStorage.getItem('catatan-keuangan:lock'));
+      if (L && L.hash) {
+        var s = JSON.parse(sessionStorage.getItem('ck-lastseen') || 'null');
+        var grace = s ? (s.v ? 15000 : (L.after || 0)) : -1;
+        var age = s ? Date.now() - s.t : 0;
+        if (!s || age < 0 || age > grace) document.documentElement.classList.add('app-locked');
+      }
     } catch (e) {}
     // animasi pembuka: hanya saat app baru dibuka (bukan muat ulang karena update), dan tidak
     // kalau pengguna memilih "kurangi animasi"
@@ -41,6 +53,28 @@
   </script>
 </head>
 <body>
+  <!-- Layar kunci PIN (js/features/lock.js). Juga dipakai untuk membuat / mengecek PIN dari Pengaturan. -->
+  <dialog id="lockScreen" class="lock" data-noclose tabindex="-1" aria-labelledby="lockTitle">
+    <div class="lock-inner">
+      <img class="lock-ham" src="icons/icon.svg" alt="" width="76" height="76">
+      <h2 id="lockTitle">Masukkan PIN</h2>
+      <div id="lockDots" class="lock-dots" aria-hidden="true"></div>
+      <p id="lockMsg" class="lock-msg" role="status"></p>
+      <div class="lock-pad" id="lockPad">
+        <button type="button" data-k="1">1</button><button type="button" data-k="2">2</button><button type="button" data-k="3">3</button>
+        <button type="button" data-k="4">4</button><button type="button" data-k="5">5</button><button type="button" data-k="6">6</button>
+        <button type="button" data-k="7">7</button><button type="button" data-k="8">8</button><button type="button" data-k="9">9</button>
+        <button type="button" id="lockAlt" class="lock-key-alt"></button>
+        <button type="button" data-k="0">0</button>
+        <button type="button" id="lockDel" class="lock-key-alt" aria-label="Hapus angka"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="M9 5h11a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H9l-6-7zM12.5 9.5l5 5M17.5 9.5l-5 5"/></svg></button>
+      </div>
+      <div class="lock-foot">
+        <button type="button" id="lockForgot" class="link-btn">Lupa PIN?</button>
+        <button type="button" id="lockCancel" class="link-btn">Batal</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Animasi pembuka (lihat css/splash.css & js/features/splash.js). Ketuk untuk lewati. -->
   <div id="splash" class="splash" aria-hidden="true">
     <div class="splash-stage">
@@ -309,6 +343,11 @@
             <span class="mt"><b>Sinkron antar perangkat</b><small data-summary="sync"></small></span>
             <span class="chev" aria-hidden="true">›</span>
           </button>
+          <button type="button" class="menu-row" data-open="lock">
+            <span class="mi" aria-hidden="true">🔐</span>
+            <span class="mt"><b>Kunci aplikasi</b><small data-summary="lock"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
           <button type="button" class="menu-row" data-open="theme">
             <span class="mi" aria-hidden="true">🎨</span>
             <span class="mt"><b>Tampilan</b><small data-summary="theme"></small></span>
@@ -336,6 +375,36 @@
           </button>
         </nav>
         <p class="muted small" id="storageInfo"></p>
+      </section>
+
+      <!-- Kunci aplikasi -->
+      <section class="settings-page" data-page="lock" hidden>
+        <div id="lockOff">
+          <p>Kunci Hamcounting dengan PIN supaya orang lain yang pegang HP lu tidak bisa membuka catatan keuangan lu.</p>
+          <button id="btnLockSet" type="button" class="btn primary block">🔐 Pasang PIN</button>
+        </div>
+        <div id="lockOn" hidden>
+          <p class="lock-state">🔐 Kunci aktif</p>
+          <h3>Kunci otomatis</h3>
+          <div class="seg seg-lg" id="lockAfterSeg">
+            <button type="button" data-after="0">Langsung</button>
+            <button type="button" data-after="30000">30 dtk</button>
+            <button type="button" data-after="60000">1 mnt</button>
+            <button type="button" data-after="300000">5 mnt</button>
+          </div>
+          <p class="muted small">App terkunci lagi kalau ditinggal (pindah ke app lain / layar mati) selama waktu ini.</p>
+          <div id="lockBioRow" hidden>
+            <h3>Sidik jari / Face ID</h3>
+            <label class="check"><input type="checkbox" id="lockBioToggle"> Buka pakai sidik jari / Face ID</label>
+            <p class="muted small">PIN tetap bisa dipakai kalau sidik jari / Face ID gagal.</p>
+          </div>
+          <div class="btn-col lock-actions">
+            <button id="btnLockNow" type="button" class="btn">Kunci sekarang</button>
+            <button id="btnLockChange" type="button" class="btn">Ganti PIN</button>
+            <button id="btnLockOff" type="button" class="btn danger">Matikan kunci</button>
+          </div>
+        </div>
+        <p class="muted small">PIN hanya berlaku di perangkat ini (tidak ikut sinkron). Kalau lupa PIN, satu-satunya jalan adalah menghapus data di perangkat ini lalu mengembalikannya lewat sinkron / file backup.</p>
       </section>
 
       <!-- Tampilan -->
