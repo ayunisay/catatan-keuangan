@@ -1,0 +1,10 @@
+rules_version = '2';
+// Pasang di Firebase console → Firestore Database → Rules → Publish.
+// Setiap user hanya bisa membaca & menulis datanya sendiri di users/{uid}/...
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/{document=**} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+  }
+}

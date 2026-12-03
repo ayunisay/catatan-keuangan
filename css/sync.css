@@ -1,0 +1,24 @@
+/* Sinkron antar perangkat: ikon status di topbar + halaman Pengaturan > Sinkron. */
+.sync-btn { position: relative; }
+.sync-dot {
+  position: absolute; right: 7px; bottom: 8px; width: 9px; height: 9px; border-radius: 50%;
+  border: 2px solid var(--bg); background: var(--text-2);
+}
+.sync-btn[data-state="ok"] .sync-dot { background: var(--in); }
+.sync-btn[data-state="busy"] .sync-dot { background: var(--accent); animation: sync-pulse 1s ease-in-out infinite alternate; }
+.sync-btn[data-state="waiting"] .sync-dot { background: var(--text-2); }
+.sync-btn[data-state="error"] .sync-dot { background: var(--danger); }
+@keyframes sync-pulse { from { opacity: .35; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sync-btn[data-state="busy"] .sync-dot { animation: none; } }
+
+.sync-status { font-weight: 600; font-size: 16px; margin: 0 0 4px; display: flex; align-items: center; gap: 8px; }
+.sync-status::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--text-2); flex: none; }
+.sync-status[data-phase="synced"]::before { background: var(--in); }
+.sync-status[data-phase="error"]::before { background: var(--danger); }
+.sync-status[data-phase="syncing"]::before,
+.sync-status[data-phase="connecting"]::before,
+.sync-status[data-phase="signing-in"]::before,
+.sync-status[data-phase="loading"]::before { background: var(--accent); }
+.sync-info { white-space: pre-line; margin: 0 0 12px; }
+.sync-error { color: var(--danger); margin: 0 0 12px; }
+.rc-elsewhere { margin: 8px 0 0; }

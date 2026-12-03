@@ -22,6 +22,7 @@
   <link rel="stylesheet" href="css/stats.css">
   <link rel="stylesheet" href="css/receipts.css">
   <link rel="stylesheet" href="css/forecast.css">
+  <link rel="stylesheet" href="css/sync.css">
   <link rel="stylesheet" href="css/layout.css"><!-- terakhir: aturan desktop menimpa tampilan HP -->
   <script>
     // pasang tema sebelum halaman digambar supaya tidak berkedip
@@ -36,6 +37,7 @@
     <h1>Catatan Keuangan</h1>
     <div class="topbar-actions">
     <button id="btnAddTop" class="btn primary desktop-only" type="button">+ Tambah transaksi</button>
+    <button id="btnSync" class="icon-btn sync-btn" type="button" aria-label="Sinkron" hidden><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 18h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.4 9.2 4.5 4.5 0 0 0 7 18z"/></svg><span class="sync-dot" aria-hidden="true"></span></button>
     <button id="btnTheme" class="icon-btn" type="button" aria-label="Ganti tema"></button>
     <button id="btnSettings" class="icon-btn" type="button" aria-label="Pengaturan">
       <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L14.9 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.4 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1l.4 2.9h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM12.9 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>
@@ -191,6 +193,7 @@
             </div>
           </div>
         </div>
+        <p class="muted small rc-elsewhere" id="rcElsewhere" hidden>📎 Foto struk tersimpan di perangkat lain (foto tidak ikut disinkron).</p>
         <input type="file" accept="image/*" capture="environment" id="rcCamera" hidden>
         <input type="file" accept="image/*" id="rcGallery" hidden>
       </div>
@@ -218,6 +221,11 @@
           <button id="btnInstall" type="button" class="btn primary block">Install ke perangkat</button>
         </div>
         <nav class="menu" aria-label="Menu pengaturan">
+          <button type="button" class="menu-row" data-open="sync">
+            <span class="mi" aria-hidden="true">☁️</span>
+            <span class="mt"><b>Sinkron antar perangkat</b><small data-summary="sync"></small></span>
+            <span class="chev" aria-hidden="true">›</span>
+          </button>
           <button type="button" class="menu-row" data-open="theme">
             <span class="mi" aria-hidden="true">🎨</span>
             <span class="mt"><b>Tampilan</b><small data-summary="theme"></small></span>
@@ -297,6 +305,24 @@
       </section>
 
       <!-- Hapus data -->
+      <section class="settings-page" data-page="sync" hidden>
+        <div id="syncSetup" hidden>
+          <p>Sinkron belum disiapkan di app ini.</p>
+          <p class="muted small">Isi <code>js/firebase-config.js</code> dengan config project Firebase, lalu deploy ulang.</p>
+        </div>
+        <div id="syncMain" hidden>
+          <p class="sync-status" id="syncStatus" role="status"></p>
+          <p class="muted small sync-info" id="syncInfo"></p>
+          <p class="sync-error small" id="syncError" role="alert" hidden></p>
+          <div class="btn-col">
+            <button id="btnSyncLogin" type="button" class="btn primary">Login dengan Google</button>
+            <button id="btnSyncNow" type="button" class="btn">🔄 Sinkron sekarang</button>
+            <button id="btnSyncLogout" type="button" class="btn danger">Logout</button>
+          </div>
+          <p class="muted small">Tetap bisa dipakai tanpa internet: perubahan disimpan dulu di perangkat ini, lalu dikirim otomatis saat online. Data di cloud hanya bisa dibuka akun lu sendiri. Foto struk tidak ikut disinkron (tetap di perangkat tempat foto diambil).</p>
+        </div>
+      </section>
+
       <section class="settings-page" data-page="reset" hidden>
         <p id="resetInfo"></p>
         <p class="muted small">Tidak bisa dibatalkan. Export backup dulu kalau datanya masih dibutuhkan.</p>

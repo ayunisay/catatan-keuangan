@@ -1,4 +1,8 @@
 // Data utama (transaksi, dompet, kategori): bentuk data, validasi, simpan & muat dari localStorage.
+//
+// Untuk sinkron antar perangkat, setiap dompet & transaksi punya `updatedAt` (ms), kategori punya
+// `catsUpdatedAt`, dan yang dihapus dicatat di `tombstones` { 'tx:<id>' | 'wallets:<id>': waktu hapus }.
+// Semua itu diisi OTOMATIS oleh save(): fitur lain cukup ubah state lalu panggil save() seperti biasa.
 import { MAX_AMOUNT } from './format.js';
 import { toast } from './toast.js';
 
@@ -29,10 +33,13 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 
 export const freshState = () => ({
   version: 2, wallets: clone(DEFAULT_WALLETS), tx: [], cats: clone(DEFAULT_CATS), lastBackup: null,
+  catsUpdatedAt: 0, tombstones: {},
 });
 
+const stamp = (v, fallback = 0) => (Number.isFinite(+v) && +v > 0 ? +v : fallback);
+
 /* ---------- validasi (dipakai saat load & import) ---------- */
-function cleanWallets(list) {
+export function cleanWallets(list) {
   if (!Array.isArray(list)) return null;
   const seen = new Set();
   const out = [];
@@ -47,12 +54,13 @@ function cleanWallets(list) {
       name: w.name.trim().slice(0, 30),
       icon: String(w.icon || '👛').slice(0, 8),
       initial: Number.isFinite(init) ? Math.max(0, Math.min(init, MAX_AMOUNT)) : 0,
+      updatedAt: stamp(w.updatedAt),
     });
   }
   return out.length ? out : null;
 }
 
-function cleanCats(list) {
+export function cleanCats(list) {
   if (!Array.isArray(list)) return null;
   const seen = new Set();
   const out = [];
@@ -67,7 +75,7 @@ function cleanCats(list) {
 }
 
 /** Bersihkan satu transaksi. Return null kalau tidak valid. walletIds = Set id dompet yang ada. */
-function cleanTx(t, walletIds, fallbackWallet) {
+export function cleanTx(t, walletIds, fallbackWallet) {
   if (!t || !TYPES.includes(t.type)) return null;
   if (!Number.isFinite(+t.amount) || +t.amount <= 0) return null;
   if (typeof t.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(t.date)) return null;
@@ -87,6 +95,7 @@ function cleanTx(t, walletIds, fallbackWallet) {
     tx.toWalletId = t.toWalletId;
   }
   if (typeof t.receipt === 'string' && t.receipt) tx.receipt = t.receipt.slice(0, 64);
+  tx.updatedAt = stamp(t.updatedAt, tx.createdAt);
   return tx;
 }
 
@@ -103,6 +112,12 @@ export function normalize(d) {
     s.cats.out = cleanCats(d.cats.out) || s.cats.out;
   }
   s.lastBackup = Number.isFinite(+d.lastBackup) && d.lastBackup ? +d.lastBackup : null;
+  s.catsUpdatedAt = stamp(d.catsUpdatedAt);
+  if (d.tombstones && typeof d.tombstones === 'object') {
+    for (const [k, v] of Object.entries(d.tombstones)) {
+      if (/^(tx|wallets):[^/]{1,64}$/.test(k) && stamp(v)) s.tombstones[k] = +v;
+    }
+  }
   return s;
 }
 
@@ -119,6 +134,41 @@ function load() {
 // supaya semua modul yang meng-import `state` selalu melihat data terbaru.
 export const state = load();
 
+/* ---------- pelacak perubahan (untuk sinkron) ---------- */
+// known: kunci rekaman -> isi terakhir yang tersimpan (tanpa updatedAt)
+let known = new Map();
+const sig = (rec) => { const { updatedAt, ...rest } = rec; return JSON.stringify(rest); };
+function rememberAll() {
+  known = new Map();
+  for (const w of state.wallets) known.set('wallets:' + w.id, sig(w));
+  for (const t of state.tx) known.set('tx:' + t.id, sig(t));
+  known.set('meta:cats', JSON.stringify(state.cats));
+}
+/** Beri stempel waktu ke rekaman yang berubah / baru, dan catat yang dihapus. */
+function trackChanges() {
+  const now = Date.now();
+  const seen = new Set();
+  const visit = (k, rec) => {
+    seen.add(k);
+    if (known.get(k) === sig(rec)) return;
+    rec.updatedAt = Math.max(now, (rec.updatedAt || 0) + 1);
+    delete state.tombstones[k];
+  };
+  for (const w of state.wallets) visit('wallets:' + w.id, w);
+  for (const t of state.tx) visit('tx:' + t.id, t);
+  if (known.get('meta:cats') !== JSON.stringify(state.cats)) {
+    state.catsUpdatedAt = Math.max(now, (state.catsUpdatedAt || 0) + 1);
+  }
+  for (const k of known.keys()) {
+    if (k !== 'meta:cats' && !seen.has(k)) state.tombstones[k] = now;
+  }
+}
+rememberAll();
+
+const changeHooks = new Set();
+/** Dipanggil setelah ada perubahan lokal yang tersimpan (dipakai modul sinkron). */
+export const onLocalChange = (fn) => changeHooks.add(fn);
+
 export function replaceState(next) {
   for (const k of Object.keys(state)) delete state[k];
   Object.assign(state, next);
@@ -127,10 +177,19 @@ export function replaceState(next) {
 /** Muat ulang dari localStorage (mis. data diubah di tab lain). */
 export function reloadState() {
   replaceState(load());
+  rememberAll();
 }
 
 let persistAsked = false;
-export function save() {
+/**
+ * Simpan state ke localStorage.
+ * @param {{track?: boolean}} [opts] track=false: jangan dianggap perubahan lokal
+ *   (dipakai saat menerapkan data dari cloud, dan saat "hapus data di perangkat ini").
+ */
+export function save(opts = {}) {
+  const track = opts.track !== false;
+  if (track) trackChanges();
+  rememberAll();
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
   } catch (e) {
@@ -143,6 +202,7 @@ export function save() {
     persistAsked = true;
     navigator.storage.persist().catch(() => {});
   }
+  if (track) for (const fn of changeHooks) fn();
 }
 
 /* ---------- lookup ---------- */

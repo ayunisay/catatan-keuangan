@@ -1,6 +1,9 @@
 // Ganti versi ini setiap kali ada file yang diubah, supaya cache lama dibuang.
 // File baru (css/js) WAJIB ditambahkan ke ASSETS di bawah, kalau tidak app gagal jalan offline.
-const CACHE = 'catatan-keuangan-v14';
+const CACHE = 'catatan-keuangan-v15';
+// SDK Firebase (dari CDN, hanya dimuat kalau sinkron dipakai). URL-nya berversi, jadi cukup cache-first.
+const SDK_CACHE = 'firebase-sdk-12.12.0';
+const SDK_PREFIX = 'https://www.gstatic.com/firebasejs/';
 const ASSETS = [
   './',
   './index.html',
@@ -15,6 +18,7 @@ const ASSETS = [
   './css/stats.css',
   './css/receipts.css',
   './css/forecast.css',
+  './css/sync.css',
   './css/layout.css',
   // js: fondasi
   './js/main.js',
@@ -44,6 +48,9 @@ const ASSETS = [
   './js/features/theme.js',
   './js/features/privacy.js',
   './js/features/pwa.js',
+  './js/features/sync/engine.js',
+  './js/features/sync/page.js',
+  './js/firebase-config.js',
   // ikon
   './icons/icon.svg',
   './icons/icon-192.png',
@@ -58,7 +65,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SDK_CACHE).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -66,6 +73,17 @@ self.addEventListener('activate', (e) => {
 // Stale-while-revalidate: tampilkan dari cache (cepat & offline), update di belakang layar.
 self.addEventListener('fetch', (e) => {
   const req = e.request;
+  if (req.method === 'GET' && req.url.startsWith(SDK_PREFIX)) {
+    e.respondWith(caches.open(SDK_CACHE).then(async (cache) => {
+      const hit = await cache.match(req);
+      if (hit) return hit;
+      const res = await fetch(req);
+      if (res.ok) cache.put(req, res.clone());
+      return res;
+    }));
+    return;
+  }
+  // selain itu (termasuk Firestore & login Google): jangan disentuh
   if (req.method !== 'GET' || new URL(req.url).origin !== self.location.origin) return;
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

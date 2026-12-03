@@ -15,6 +15,7 @@ function setPreview(blob, info) {
   $('#rcInfo').textContent = info || '';
   $('#rcPreview').hidden = !blob;
   $('#rcActions').hidden = !!blob;
+  $('#rcElsewhere').hidden = true;
 }
 
 /** Dipanggil saat form transaksi dibuka. */
@@ -28,7 +29,11 @@ export async function resetPhoto(receiptId) {
     const blob = await photos.get(receiptId);
     if (token !== photo.token) return; // form sudah dibuka untuk transaksi lain
     if (blob) setPreview(blob, `Foto struk · ${kb(blob.size)}`);
-    else { photo.orig = null; setPreview(null); }
+    else {
+      // foto ada di perangkat lain (sinkron tidak membawa foto): referensinya tetap disimpan
+      setPreview(null);
+      $('#rcElsewhere').hidden = false;
+    }
   } catch (err) {
     console.error(err);
     if (token === photo.token) setPreview(null);
